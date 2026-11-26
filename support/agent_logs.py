@@ -19,6 +19,7 @@ _TOOL_PURPOSE = {
     "get_order_details": "look up the order details",
     "check_delivery_status": "check where the shipment is",
     "get_refund_history": "look up the user's refund history",
+    "escalate_to_manager": "hand the refund case to the manager",
 }
 
 

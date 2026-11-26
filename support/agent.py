@@ -1,8 +1,10 @@
 import json
+import logging
 import urllib.error
 import urllib.request
 from pathlib import Path
 
+import requests
 from django.conf import settings
 
 from support.agent_logs import AgentRunLog
@@ -13,9 +15,16 @@ from support.tools import (
     get_refund_history,
 )
 
+logger = logging.getLogger(__name__)
+
 # Support System Prompt (edit support/system_prompt.md)
 SUPPORT_SYSTEM_PROMPT = (
     Path(__file__).with_name("system_prompt.md").read_text(encoding="utf-8")
+)
+
+# Manager System Prompt (edit support/manager_prompt.md)
+MANAGER_SYSTEM_PROMPT = (
+    Path(__file__).with_name("manager_prompt.md").read_text(encoding="utf-8")
 )
 
 # OpenRouter / OpenAI-style tools (simple dicts)
@@ -62,6 +71,31 @@ SUPPORT_TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "escalate_to_manager",
+            "description": (
+                "Hand a refund request to the senior manager for a decision "
+                "(approve, deny, or risk escalate). Use only after checking "
+                "refund history, when the customer wants a refund."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "case_summary": {
+                        "type": "string",
+                        "description": (
+                            "Short case brief for the manager: product/"
+                            "order context, customer ask, refund history "
+                            "outcome, and any delivery facts that matter."
+                        ),
+                    },
+                },
+                "required": ["case_summary"],
+            },
+        },
+    },
 ]
 
 
@@ -74,11 +108,17 @@ def execute_tool(
     log.calling_tool(tool_name, tool_input)
 
     if tool_name == "get_order_details":
+        print("=================== CALLING GET ORDER DETAILS ===================")
         result = get_order_details(tool_input["order_id"])
     elif tool_name == "get_refund_history":
+        print("=================== CALLING GET REFUND HISTORY ===================")
         result = get_refund_history(tool_input["user_id"])
     elif tool_name == "check_delivery_status":
+        print("=================== CALLING CHECK DELIVERY STATUS ===================")
         result = check_delivery_status(tool_input["tracking_number"])
+    elif tool_name == "escalate_to_manager":
+        print("=================== CALLING ESCALATE TO MANAGER ===================")
+        result = manager_support_tool(tool_input["case_summary"])
     else:
         result = None
 
@@ -234,3 +274,105 @@ def support_agent_tool(conversation_id, order_id, user_id):
     run_log.max_steps_reached(conversation_id)
     run_log.flush()
     return "Sorry, I could not finish that request. Please try again."
+
+
+def manager_support_tool(case_summary: str) -> str:
+    """Ask the manager for a refund decision on Benjamin's case."""
+    # Step 1: pick model + API key
+    model_name = (
+        settings.LANDING_CHAT_MODELS.split(",")[0].strip()
+        or "nvidia/nemotron-3.5-super-vl:free"
+    )
+    api_key = settings.LANDING_CHAT_SUPPORT_API_KEY
+    if not api_key:
+        raise ValueError("LANDING_CHAT_SUPPORT_API_KEY is not set")
+
+    # Step 2: build messages (manager prompt + Benjamin's case)
+    print("CASE SUMMARY RECEIVED FROM BENJAMIN ===================", case_summary)
+    messages = [
+        {"role": "system", "content": MANAGER_SYSTEM_PROMPT},
+        {
+            "role": "user",
+            "content": (
+                f"{case_summary}\n\n"
+                "Reply with a clear Decision (Approve refund, Deny refund, "
+                "or Escalate to risk team) and a short Reason."
+            ),
+        },
+    ]
+
+    # Step 3: manager loop (no tools yet)
+    round_number = 0
+    max_rounds = 3
+    while round_number < max_rounds:
+        round_number += 1
+
+        # Step 4: call OpenRouter
+        try:
+            response = requests.post(
+                f"{settings.OPENROUTER_BASE_URL.rstrip('/')}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": model_name,
+                    "messages": messages,
+                    "max_tokens": 1024,
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            data = response.json()
+        except requests.RequestException as exc:
+            body = ""
+            if getattr(exc, "response", None) is not None:
+                body = exc.response.text
+            logger.error(
+                "Manager OpenRouter error (round %s): %s %s",
+                round_number,
+                exc,
+                body,
+            )
+            return (
+                "Sorry, the manager could not review this case right now. "
+                "Please try again."
+            )
+
+        # Step 5: read reply; if empty, try next round
+        choice = (data.get("choices") or [{}])[0]
+        message = choice.get("message") or {}
+        content = message.get("content")
+        if isinstance(content, str):
+            text = content.strip()
+        elif isinstance(content, list):
+            # Some models return content as a list of text parts
+            text = " ".join(
+                str(part.get("text") or part.get("content") or part).strip()
+                for part in content
+                if part
+            ).strip()
+        else:
+            # Free models sometimes put the answer in reasoning instead
+            reasoning = (
+                message.get("reasoning")
+                or message.get("reasoning_content")
+                or ""
+            )
+            text = reasoning.strip() if isinstance(reasoning, str) else ""
+
+        if text:
+            return text
+
+        logger.warning(
+            "Manager empty reply round=%s finish_reason=%s message=%s error=%s",
+            round_number,
+            choice.get("finish_reason"),
+            message,
+            data.get("error"),
+        )
+
+    # Step 6: no usable reply after max rounds
+    return (
+        "Sorry, the manager did not return a decision. Please try again."
+    )

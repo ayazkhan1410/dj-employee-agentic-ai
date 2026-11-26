@@ -1,0 +1,11 @@
+[flake8]
+max-line-length = 100
+exclude =
+    .git,
+    .venv,
+    venv,
+    frontend,
+    **/migrations/**
+per-file-ignores =
+    # IDE Flake8 can false-flag Django app imports as E402
+    support/agent.py: E402
