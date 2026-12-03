@@ -224,3 +224,10 @@ OPENROUTER_BASE_URL = config(
     "OPENROUTER_BASE_URL",
     default="https://openrouter.ai/api/v1",
 )
+
+# -------------------------
+# Anthropic API key
+# -------------------------
+ANTHROPIC_API_KEY = config("ANTHROPIC_API_KEY", default="")
+CLAUDE_MODEL_HAIKU = config("CLAUDE_MODEL_HAIKU", default="claude-haiku-5-5")
+CLAUDE_MODEL_SONNET = config("CLAUDE_MODEL_SONNET", default="claude-sonnet-5-5")
