@@ -15,10 +15,12 @@ client = Anthropic(
 
 anthropic_haiku_model = config("CLAUDE_MODEL_HAIKU")
 
+
 # Support System Prompt --> Benjamin job description
 SUPPORT_SYSTEM_PROMPT = (
     Path(__file__).with_name("system_prompt.md").read_text(encoding="utf-8")
 )
+
 
 # SUPPORT TOOLS --> Tool schemas, that ai agent will read
 SUPPORT_TOOLS = [
@@ -91,5 +93,6 @@ def execute_tool(tool_name, tool_input):
 
     else:
         raise ValueError(f"Unknown tool: {tool_name}")
+
 
 # agent loop --> while loop that loops until task is done
