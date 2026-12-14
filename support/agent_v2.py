@@ -62,6 +62,23 @@ SUPPORT_TOOLS = [
             "required": ["user_id"],
         },
     },
+    {
+        "name": "check_delivery_status",
+        "description": (
+            "Check carrier and current delivery status for a tracking "
+            "number. Use this after the order has a tracking number."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "tracking_number": {
+                    "type": "string",
+                    "description": "The carrier tracking number",
+                },
+            },
+            "required": ["tracking_number"],
+        },
+    },
 ]
 
 
@@ -92,23 +109,26 @@ def support_agent_tool_v2(conversation_id, order_id, user_id):
                 "content": msg.content
             })
 
+        system = (
+            f"{SUPPORT_SYSTEM_PROMPT}\n\n"
+            f"This conversation is about order {order_id} and user {user_id}. "
+        )
         response = client.messages.create(
             model=config("CLAUDE_MODEL_HAIKU"),
             max_tokens=1024,
-            system=SUPPORT_SYSTEM_PROMPT,
+            system=system,
             messages=conversation_messages
         )
 
-        print("=====================================")
-        print("SUPPORT AGENT REPLY", response)
+        print('RESPONSE ==========', response)
         reply_texts = [
             block.text
             for block in response.content
             if block.type == "text"
         ]
-        print("REPLY TEXT =======", reply_texts)
-        print("=====================================")
+        print('REPLY TEXT =======', reply_texts)
         return "\n".join(reply_texts)
     except Exception as e:
         traceback.print_exc()
         print("ERROR IN SUPPORT AGENT ==========", str(e))
+        return str(e)
