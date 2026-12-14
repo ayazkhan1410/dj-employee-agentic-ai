@@ -27,6 +27,8 @@ class Role(models.TextChoices):
     # Gemini content roles: user / model
     USER = "user", "User"
     MODEL = "model", "Model"
+    AGENT = "agent", "Agent"
+    ASSISTANT = "assistant", "ASSISTANT"
 
 
 class Event(models.TextChoices):

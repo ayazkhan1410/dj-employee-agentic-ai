@@ -1,3 +1,5 @@
+import traceback
+
 from anthropic import Anthropic
 from decouple import config
 from pathlib import Path
@@ -8,6 +10,7 @@ from support.tools import (
     get_refund_history,
 )
 
+from support.models import Conversation
 
 client = Anthropic(
     api_key=config("ANTHROPIC_API_KEY"),
@@ -59,24 +62,6 @@ SUPPORT_TOOLS = [
             "required": ["user_id"],
         },
     },
-    {
-        "name": "check_delivery_status",
-        "description": (
-            "Check carrier delivery status for a tracking number. Use this "
-            "when the customer asks where a shipment is or wants tracking "
-            "updates."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "tracking_number": {
-                    "type": "string",
-                    "description": "The tracking number of the shipment",
-                },
-            },
-            "required": ["tracking_number"],
-        },
-    },
 ]
 
 
@@ -96,3 +81,34 @@ def execute_tool(tool_name, tool_input):
 
 
 # agent loop --> while loop that loops until task is done
+def support_agent_tool_v2(conversation_id, order_id, user_id):
+    try:
+        conversation = Conversation.objects.get(id=conversation_id)
+
+        conversation_messages = []
+        for msg in conversation.messages.order_by("created_at"):
+            conversation_messages.append({
+                "role": msg.role,
+                "content": msg.content
+            })
+
+        response = client.messages.create(
+            model=config("CLAUDE_MODEL_HAIKU"),
+            max_tokens=1024,
+            system=SUPPORT_SYSTEM_PROMPT,
+            messages=conversation_messages
+        )
+
+        print("=====================================")
+        print("SUPPORT AGENT REPLY", response)
+        reply_texts = [
+            block.text
+            for block in response.content
+            if block.type == "text"
+        ]
+        print("REPLY TEXT =======", reply_texts)
+        print("=====================================")
+        return "\n".join(reply_texts)
+    except Exception as e:
+        traceback.print_exc()
+        print("ERROR IN SUPPORT AGENT ==========", str(e))
