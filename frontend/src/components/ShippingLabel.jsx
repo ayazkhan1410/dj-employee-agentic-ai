@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { shortDate } from '../format'
+import StepArt from './DeliveryArt'
 
 const STEPS = ['pending', 'processing', 'shipped', 'delivered']
 const STEP_LABELS = ['Placed', 'Processing', 'Shipped', 'Delivered']
@@ -89,6 +90,7 @@ export default function ShippingLabel({ order, linkToOrder = false }) {
                   style={{ '--i': index }}
                   aria-current={current ? 'step' : undefined}
                 >
+                  <StepArt index={index} />
                   {label}
                   {note ? <small>{note}</small> : null}
                 </li>

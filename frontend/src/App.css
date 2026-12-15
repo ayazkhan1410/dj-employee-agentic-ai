@@ -611,9 +611,13 @@
   gap: 8px;
 }
 
+.steps {
+  --art-h: 124px;
+  margin-top: auto;
+}
+
 .steps li {
   position: relative;
-  padding-top: 14px;
   font-size: 14px;
   color: var(--ink-2);
 }
@@ -624,7 +628,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 0;
+  top: calc(var(--art-h) + 12px);
   height: 4px;
   border-radius: 2px;
   background: var(--line-strong);
@@ -655,6 +659,188 @@
 @keyframes step-fill {
   from {
     transform: scaleX(0);
+  }
+}
+
+/* 3D step drawings: future steps wait in grey, the current one is alive */
+.step-art {
+  display: block;
+  width: 100%;
+  max-width: 180px;
+  height: var(--art-h);
+  margin-bottom: 30px;
+  overflow: visible;
+  color: var(--ink-3);
+  animation: art-in 420ms var(--ease) both;
+  animation-delay: calc(520ms + var(--i, 0) * 110ms);
+  transition: opacity 200ms var(--ease), filter 200ms var(--ease);
+}
+
+.step-art polygon,
+.step-art rect {
+  stroke: rgba(28, 31, 36, 0.28);
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+
+.art-shadow {
+  fill: #000;
+  opacity: 0.16;
+}
+
+[data-theme='dark'] .art-shadow {
+  opacity: 0.4;
+}
+
+.steps li:not(.done) .step-art {
+  filter: grayscale(1);
+  opacity: 0.32;
+}
+
+@keyframes art-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+}
+
+.step-art g {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.art-speed,
+.art-check,
+.art-dropoff {
+  opacity: 0;
+}
+
+/* Placed: the parcel floats while it waits to be picked */
+.current .art-float {
+  animation: float 2.4s ease-in-out infinite;
+}
+
+.current .art-parcel .art-shadow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: shadow-breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes shadow-breathe {
+  50% {
+    transform: scaleX(0.82);
+    opacity: 0.1;
+  }
+}
+
+/* Processing: parcels roll out of the warehouse door */
+.art-conveyor {
+  opacity: 0;
+}
+
+.current .art-conveyor {
+  animation: conveyor 2.2s var(--ease) infinite;
+}
+
+@keyframes conveyor {
+  0% {
+    opacity: 0;
+    transform: translate(-4px, 0);
+  }
+  20%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(26px, 6px);
+  }
+}
+
+/* Shipped: the truck is on the road */
+.current .art-truck {
+  animation: drive-in 900ms var(--ease) both;
+  animation-delay: calc(520ms + var(--i, 0) * 110ms);
+}
+
+.current .art-body {
+  animation: rumble 0.5s ease-in-out infinite;
+}
+
+.current .art-wheel {
+  animation: spin 0.6s linear infinite;
+}
+
+.current .art-speed {
+  animation: speed 0.9s linear infinite;
+}
+
+@keyframes drive-in {
+  from {
+    transform: translateX(-40px);
+  }
+}
+
+@keyframes rumble {
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes speed {
+  0% {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  40% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+
+/* Delivered: the parcel lands at the door and gets a tick */
+.current .art-dropoff {
+  animation: drop 520ms var(--ease) both;
+  animation-delay: 1.1s;
+}
+
+.current .art-check {
+  animation: pop 420ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  animation-delay: 1.5s;
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 1;
   }
 }
 
@@ -1376,8 +1562,9 @@
 
 @media (max-width: 480px) {
   .steps {
+    --art-h: 84px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 16px;
+    row-gap: 24px;
   }
 
   .page-head .btn {
