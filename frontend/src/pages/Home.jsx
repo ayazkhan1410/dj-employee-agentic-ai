@@ -7,6 +7,7 @@ import ShippingLabel from '../components/ShippingLabel'
 import StatusBadge from '../components/StatusBadge'
 import { money, shortDate } from '../format'
 import useSession from '../hooks/useSession'
+import { EmptyState, Loading } from '../components/DeliveryArt'
 
 const FEATURE_ORDER = ['shipped', 'processing', 'pending']
 
@@ -70,12 +71,12 @@ export default function Home() {
       </div>
 
       {error ? <p className="error">{error}</p> : null}
-      {loading ? <p className="muted">Loading your orders…</p> : null}
+      {loading ? <Loading>Loading your orders…</Loading> : null}
 
       {!loading && !error && recent.length === 0 ? (
-        <div className="empty">
+        <EmptyState>
           No orders yet. <Link to="/orders?new=1">Create your first order</Link> to track it here.
-        </div>
+        </EmptyState>
       ) : null}
 
       {featured ? (

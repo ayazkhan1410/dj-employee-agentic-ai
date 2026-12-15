@@ -6,6 +6,7 @@ import { getStatusMeta } from '../components/StatusBadge'
 import StatusSelect from '../components/StatusSelect'
 import { money, shortDate } from '../format'
 import useSession from '../hooks/useSession'
+import { EmptyState, Loading, StatusArt } from '../components/DeliveryArt'
 
 const STATUS_OPTIONS = ['pending', 'processing', 'shipped', 'delivered', 'cancelled']
 const CARRIERS = [
@@ -292,7 +293,8 @@ export default function Orders() {
                       {order.tracking_number ? <span className="soft"> {order.tracking_number}</span> : null}
                     </td>
                     <td className="right">{money(order.total_amount)}</td>
-                    <td>
+                    <td className="status-cell">
+                      <StatusArt status={order.status} />
                       <StatusSelect
                         value={order.status}
                         label={`Status of order ${order.id}`}
@@ -316,9 +318,9 @@ export default function Orders() {
           </div>
         ) : null}
 
-        {loading && !orders.length ? <p className="muted">Loading orders…</p> : null}
+        {loading && !orders.length ? <Loading>Loading orders…</Loading> : null}
         {!loading && !error && orders.length === 0 ? (
-          <div className="empty">No orders match these filters.</div>
+          <EmptyState>No orders match these filters.</EmptyState>
         ) : null}
 
         <div className="pager">

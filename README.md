@@ -1,6 +1,6 @@
 # AI Employee
 
-**An order desk with an AI support agent built in.** Customers sign in, follow each order on a shipping-label view (carrier, tracking, delivery steps) and chat with "Benjamin", a support agent scoped to that one order. A second dashboard shows every step the agent took: messages, tool calls, tool results and final replies.
+**An order desk with an AI support agent built in.** Customers sign in, follow each order on a shipping-label view (carrier, tracking, animated delivery steps) and chat with "Benjamin", a support agent scoped to that one order. A second dashboard shows every step the agent took: messages, tool calls, tool results and final replies.
 
 Built with Django REST Framework, React 19 (Vite) and Claude through the Anthropic SDK. An earlier OpenRouter agent with tool calling and a manager agent for refunds is kept in the codebase.
 
@@ -12,7 +12,7 @@ From the running app with the built-in demo data (`seed_demo`).
 
 | Overview | Orders |
 |---|---|
-| ![Overview](project-images/02-overview.jpg) | ![Orders with the new-order form open](project-images/03-orders.jpg) |
+| ![Overview](project-images/02-overview.jpg) | ![Orders, each status with its drawing](project-images/03-orders.jpg) |
 | **Order detail** | **Agent logs** |
 | ![Order detail](project-images/04-order-detail.jpg) | ![Agent logs dashboard](project-images/05-agent-logs.jpg) |
 | **Dark theme** | **Sign in** |
@@ -41,7 +41,9 @@ From the running app with the built-in demo data (`seed_demo`).
 
 - Light and dark theme, following the system setting until you pick one (saved in the browser)
 - Responsive from 320 px phones up to wide desktops: the label and chat stack, tables scroll sideways
-- One load animation per page: the label prints in, the barcode draws, the delivery steps fill. Chat messages and chart bars ease in. All motion is switched off for people who set "reduce motion"
+- Each delivery step on the label has its own 3D drawing (parcel, warehouse, truck, house). Steps not reached yet wait in grey, and the current one is animated: the parcel floats while it waits, parcels roll out of the warehouse while processing, the truck drives with spinning wheels once shipped, and on delivery a parcel drops at the door with a green tick
+- The same drawings appear across the app: next to every order status in the tables, as the loading indicator (a truck on the move), in empty states (an open, empty box; a chat bubble on agent logs), on cancelled orders (a crossed-out parcel) and on the sign-in page, where a truck hauls parcels from the warehouse to a house
+- The label prints in, the barcode draws and the delivery steps fill when a page opens. Chat messages and chart bars ease in. All motion is switched off for people who set "reduce motion"
 - Keyboard focus rings, a skip link, labelled controls and text colours picked to meet WCAG AA contrast
 
 ## How the support agent works
