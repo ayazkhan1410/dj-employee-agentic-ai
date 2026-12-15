@@ -7,35 +7,10 @@ const STATUS_META = {
 }
 
 export function getStatusMeta(status) {
-  return (
-    STATUS_META[status] || {
-      label: status || 'Unknown',
-      tone: 'pending',
-    }
-  )
+  return STATUS_META[status] || { label: status || 'Unknown', tone: 'pending' }
 }
 
-export default function StatusBadge({ status, onClick, interactive = false }) {
+export default function StatusBadge({ status }) {
   const meta = getStatusMeta(status)
-
-  if (interactive && onClick) {
-    return (
-      <button
-        type="button"
-        className={`status-badge status-${meta.tone} interactive`}
-        onClick={onClick}
-        title={`Status: ${meta.label}`}
-      >
-        <span className="status-icon" aria-hidden="true" />
-        <span>{meta.label}</span>
-      </button>
-    )
-  }
-
-  return (
-    <span className={`status-badge status-${meta.tone}`}>
-      <span className="status-icon" aria-hidden="true" />
-      <span>{meta.label}</span>
-    </span>
-  )
+  return <span className={`status ${meta.tone}`}>{meta.label}</span>
 }

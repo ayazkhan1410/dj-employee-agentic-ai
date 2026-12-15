@@ -1,26 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
 import { getAgentLogsDashboard } from '../api'
-import AppLayout from '../components/AppLayout'
 import {
   ActivityBars,
   AgentLogFeed,
   AgentStatCards,
   ConversationBars,
-  EventDonut,
+  EventMix,
   ToolBars,
 } from '../components/AgentLogCharts'
+import AppLayout from '../components/AppLayout'
+import useSession from '../hooks/useSession'
+
+const REFRESH_MS = 12000
 
 export default function AgentLogs() {
-  const navigate = useNavigate()
-  const user = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem('user') || 'null')
-    } catch {
-      return null
-    }
-  }, [])
-
+  const { user, logout } = useSession()
   const [dashboard, setDashboard] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -29,13 +23,8 @@ export default function AgentLogs() {
   const [conversationId, setConversationId] = useState(null)
   const [autoRefresh, setAutoRefresh] = useState(true)
 
-  useEffect(() => {
-    if (!user) navigate('/login')
-  }, [user, navigate])
-
   const loadDashboard = useCallback(() => {
     if (!user) return Promise.resolve()
-
     setLoading(true)
     return getAgentLogsDashboard({
       event_type: eventType || undefined,
@@ -46,12 +35,8 @@ export default function AgentLogs() {
         setDashboard(data)
         setError('')
       })
-      .catch((err) => {
-        setError(err.message)
-      })
-      .finally(() => {
-        setLoading(false)
-      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false))
   }, [user, eventType, date, conversationId])
 
   useEffect(() => {
@@ -60,90 +45,64 @@ export default function AgentLogs() {
 
   useEffect(() => {
     if (!user || !autoRefresh) return undefined
-    const timer = window.setInterval(() => {
-      loadDashboard()
-    }, 12000)
+    const timer = window.setInterval(loadDashboard, REFRESH_MS)
     return () => window.clearInterval(timer)
   }, [user, autoRefresh, loadDashboard])
 
   if (!user) return null
 
-  function logout() {
-    localStorage.removeItem('access')
-    localStorage.removeItem('refresh')
-    localStorage.removeItem('user')
-    navigate('/login')
-  }
-
-  function clearFilters() {
-    setEventType(null)
-    setDate(null)
-    setConversationId(null)
-  }
-
   const hasFilters = Boolean(eventType || date || conversationId)
 
   return (
-    <AppLayout
-      user={user}
-      onLogout={logout}
-      title="What the support agent"
-      accent="is doing"
-      sub="Each request: your message, the tools it chose, the results, and the reply."
-    >
-      <section className="home-hero">
-        <div className="dash-hero">
-          <div className="home-actions">
-            <button
-              type="button"
-              className={`action-chip ${autoRefresh ? 'primary' : ''}`}
-              onClick={() => setAutoRefresh((value) => !value)}
-            >
-              {autoRefresh ? 'Live refresh on' : 'Live refresh off'}
-            </button>
-            <button
-              type="button"
-              className="action-chip"
-              onClick={() => loadDashboard()}
-            >
-              Refresh now
-            </button>
-            {hasFilters ? (
-              <button
-                type="button"
-                className="action-chip"
-                onClick={clearFilters}
-              >
-                Clear filters
-              </button>
-            ) : null}
-          </div>
+    <AppLayout user={user} onLogout={logout}>
+      <div className="page-head">
+        <div>
+          <h1 className="display">What the support agent did</h1>
+          <p className="lede">Every request, step by step: the message, the tools it called, what came back and the reply.</p>
         </div>
+        <div className="toolbar">
+          <button type="button" className="btn quiet small" aria-pressed={autoRefresh} onClick={() => setAutoRefresh((v) => !v)}>
+            <span className={`live-dot ${autoRefresh ? 'on' : 'off'}`} aria-hidden="true" />
+            {autoRefresh ? 'Live' : 'Paused'}
+          </button>
+          <button type="button" className="btn quiet small" onClick={loadDashboard} disabled={loading}>
+            Refresh
+          </button>
+          {hasFilters ? (
+            <button
+              type="button"
+              className="btn quiet small"
+              onClick={() => {
+                setEventType(null)
+                setDate(null)
+                setConversationId(null)
+              }}
+            >
+              Clear filters
+            </button>
+          ) : null}
+        </div>
+      </div>
 
-        {loading && !dashboard ? (
-          <p className="home-sub">Loading agent activity…</p>
-        ) : null}
-        {error ? <p className="auth-error">{error}</p> : null}
+      {error ? <p className="error">{error}</p> : null}
+      {loading && !dashboard ? <p className="muted">Loading agent activity…</p> : null}
 
-        {dashboard ? (
-          <>
-            <AgentStatCards
-              summary={dashboard.summary}
-              activeEvent={eventType}
-              onSelectEvent={setEventType}
-            />
+      {dashboard ? (
+        <>
+          <AgentStatCards summary={dashboard.summary} activeEvent={eventType} onSelectEvent={setEventType} />
 
-            <div className="chart-grid">
-              <EventDonut
-                data={dashboard.charts.events}
-                activeEvent={eventType}
-                onSelectEvent={setEventType}
-              />
-              <ActivityBars
-                data={dashboard.charts.volume}
-                activeDate={date}
-                onSelectDate={setDate}
-              />
+          <div className="logs-grid">
+            <ActivityBars data={dashboard.charts.volume} activeDate={date} onSelectDate={setDate} />
+            <div className="side">
+              <EventMix data={dashboard.charts.events} activeEvent={eventType} onSelectEvent={setEventType} />
+            </div>
+          </div>
+
+          <div className="logs-grid">
+            <div className="main-chart">
+              <AgentLogFeed logs={dashboard.recent_logs} filtered={hasFilters} />
+            </div>
+            <div className="side">
               <ToolBars data={dashboard.charts.tools} />
               <ConversationBars
                 data={dashboard.charts.conversations}
@@ -151,14 +110,9 @@ export default function AgentLogs() {
                 onSelectConversation={setConversationId}
               />
             </div>
-
-            <AgentLogFeed
-              logs={dashboard.recent_logs}
-              filters={dashboard.filters}
-            />
-          </>
-        ) : null}
-      </section>
+          </div>
+        </>
+      ) : null}
     </AppLayout>
   )
 }

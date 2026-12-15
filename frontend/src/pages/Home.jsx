@@ -1,43 +1,44 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getDashboard } from '../api'
 import AppLayout from '../components/AppLayout'
+import ChatSupport from '../components/ChatSupport'
+import ShippingLabel from '../components/ShippingLabel'
 import StatusBadge from '../components/StatusBadge'
+import { money, shortDate } from '../format'
+import useSession from '../hooks/useSession'
+
+const FEATURE_ORDER = ['shipped', 'processing', 'pending']
+
+function pickFeatured(orders) {
+  for (const status of FEATURE_ORDER) {
+    const match = orders.find((order) => order.status === status)
+    if (match) return match
+  }
+  return orders[0] || null
+}
+
+function headline(summary) {
+  if (!summary) return 'Your orders'
+  const count = summary.order_count
+  const orders = `${count} ${count === 1 ? 'order' : 'orders'}`
+  const moving = summary.shipped_count
+  return moving ? `${orders}, ${moving} on the road` : `${orders}, none on the road`
+}
 
 export default function Home() {
-  const navigate = useNavigate()
-  const user = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem('user') || 'null')
-    } catch {
-      return null
-    }
-  }, [])
-
+  const { user, logout } = useSession()
   const [dashboard, setDashboard] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!user) navigate('/login')
-  }, [user, navigate])
-
-  useEffect(() => {
-    if (!user) return
-
+    if (!user) return undefined
     let active = true
-    setLoading(true)
     getDashboard()
-      .then((data) => {
-        if (active) setDashboard(data)
-      })
-      .catch((err) => {
-        if (active) setError(err.message)
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-
+      .then((data) => active && setDashboard(data))
+      .catch((err) => active && setError(err.message))
+      .finally(() => active && setLoading(false))
     return () => {
       active = false
     }
@@ -45,21 +46,9 @@ export default function Home() {
 
   if (!user) return null
 
-  function logout() {
-    localStorage.removeItem('access')
-    localStorage.removeItem('refresh')
-    localStorage.removeItem('user')
-    navigate('/login')
-  }
-
   const summary = dashboard?.summary
   const recent = dashboard?.recent_orders || []
-  const active = recent.filter((o) =>
-    ['pending', 'processing', 'shipped'].includes(o.status),
-  )
-  const earlier = recent.filter((o) => !active.includes(o))
-  const inTransit = summary?.shipped_count ?? 0
-  const firstName = (user.name || '').split(' ')[0]
+  const featured = pickFeatured(recent)
   const today = new Date().toLocaleDateString(undefined, {
     weekday: 'long',
     day: 'numeric',
@@ -67,63 +56,77 @@ export default function Home() {
   })
 
   return (
-    <AppLayout
-      user={user}
-      onLogout={logout}
-      title={
-        summary
-          ? `${summary.order_count} ${summary.order_count === 1 ? 'order' : 'orders'},`
-          : `Hi ${firstName},`
-      }
-      accent={summary ? `${inTransit} on the way` : 'one moment'}
-      sub={`${today}${firstName ? ` · ${firstName}'s account` : ''}`}
-    >
-      <section className="page">
-        {loading ? <p className="muted">Loading…</p> : null}
-        {error ? <p className="auth-error">{error}</p> : null}
+    <AppLayout user={user} onLogout={logout}>
+      <div className="page-head">
+        <div>
+          <h1 className="display">{loading ? 'Your orders' : headline(summary)}</h1>
+          <p className="lede">
+            {today}. Ask the support agent anything about a parcel, a refund or a delay.
+          </p>
+        </div>
+        <Link to="/orders?new=1" className="btn">
+          New order
+        </Link>
+      </div>
 
-        {summary && recent.length === 0 ? (
-          <p className="muted">You have no orders yet.</p>
-        ) : null}
+      {error ? <p className="error">{error}</p> : null}
+      {loading ? <p className="muted">Loading your orders…</p> : null}
 
-        {active.length ? (
-          <div className="sheet-card">
-            {active.map((order) => (
-              <div className="order-line" key={order.id}>
-                <span className="leaf">#{order.id}</span>
-                <div className="order-line-text">
-                  <strong>${order.total_amount}</strong>
-                  <small>{order.carrier_display || 'Carrier pending'}</small>
-                </div>
-                <StatusBadge status={order.status} />
-                <Link to={`/orders/${order.id}`} className="pill-btn">
-                  Open
-                </Link>
-              </div>
-            ))}
+      {!loading && !error && recent.length === 0 ? (
+        <div className="empty">
+          No orders yet. <Link to="/orders?new=1">Create your first order</Link> to track it here.
+        </div>
+      ) : null}
+
+      {featured ? (
+        <div className="feature-row">
+          <ShippingLabel order={featured} linkToOrder />
+          <ChatSupport orderId={featured.id} />
+        </div>
+      ) : null}
+
+      {recent.length ? (
+        <section className="section" aria-labelledby="recent-title">
+          <div className="section-head">
+            <h2 id="recent-title" className="section-title">
+              Recent orders
+            </h2>
+            <Link to="/orders">All orders</Link>
           </div>
-        ) : null}
-
-        {earlier.length ? (
-          <>
-            <div className="section-head">
-              <h2>Earlier</h2>
-              <Link to="/orders">All orders</Link>
-            </div>
-            <ul className="quiet-list">
-              {earlier.map((order) => (
-                <li key={order.id}>
-                  <span className="leaf quiet">#{order.id}</span>
-                  <Link to={`/orders/${order.id}`}>
-                    {order.carrier_display || 'Order'} · ${order.total_amount}
-                  </Link>
-                  <StatusBadge status={order.status} />
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-      </section>
+          <div className="card table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Placed</th>
+                  <th>Carrier</th>
+                  <th>Tracking</th>
+                  <th>Status</th>
+                  <th className="right">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recent.map((order) => (
+                  <tr key={order.id}>
+                    <td>
+                      <Link to={`/orders/${order.id}`} className="order-link">
+                        #{order.id}
+                      </Link>
+                    </td>
+                    <td className="soft">{shortDate(order.created_at)}</td>
+                    <td>{order.carrier_display || '—'}</td>
+                    <td className="soft">{order.tracking_number || '—'}</td>
+                    <td>
+                      <StatusBadge status={order.status} />
+                    </td>
+                    <td className="right">{money(order.total_amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
     </AppLayout>
   )
 }

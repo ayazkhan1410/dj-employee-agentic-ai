@@ -1,45 +1,29 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { getOrder, patchOrder } from '../api'
 import AppLayout from '../components/AppLayout'
+import ChatSupport from '../components/ChatSupport'
+import ShippingLabel from '../components/ShippingLabel'
 import { getStatusMeta } from '../components/StatusBadge'
 import StatusSelect from '../components/StatusSelect'
+import { dateTime, money } from '../format'
+import useSession from '../hooks/useSession'
 
 export default function OrderDetail() {
   const { id } = useParams()
-  const navigate = useNavigate()
-  const user = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem('user') || 'null')
-    } catch {
-      return null
-    }
-  }, [])
-
+  const { user, logout } = useSession()
   const [order, setOrder] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!user) navigate('/login')
-  }, [user, navigate])
-
-  useEffect(() => {
-    if (!user || !id) return
-
+    if (!user || !id) return undefined
     let active = true
     setLoading(true)
     getOrder(id)
-      .then((data) => {
-        if (active) setOrder(data)
-      })
-      .catch((err) => {
-        if (active) setError(err.message)
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-
+      .then((data) => active && setOrder(data))
+      .catch((err) => active && setError(err.message))
+      .finally(() => active && setLoading(false))
     return () => {
       active = false
     }
@@ -47,79 +31,119 @@ export default function OrderDetail() {
 
   if (!user) return null
 
-  function logout() {
-    localStorage.removeItem('access')
-    localStorage.removeItem('refresh')
-    localStorage.removeItem('user')
-    navigate('/login')
-  }
-
   async function handleStatusChange(nextStatus) {
+    setError('')
     try {
-      const updated = await patchOrder(id, { status: nextStatus })
-      setOrder(updated)
+      setOrder(await patchOrder(id, { status: nextStatus }))
     } catch (err) {
       setError(err.message)
     }
   }
 
+  const items = order?.items || []
+
   return (
-    <AppLayout
-      user={user}
-      onLogout={logout}
-      orderChatId={id}
-      title="Order"
-      accent={`#${id}`}
-      sub={order ? `$${order.total_amount} · ${getStatusMeta(order.status).label}` : ''}
-    >
-      <section className="page">
-        <div className="detail-top">
-          <Link to="/orders">Orders</Link>
+    <AppLayout user={user} onLogout={logout}>
+      <div className="page-head">
+        <div>
+          <Link to="/orders" className="back-link">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            All orders
+          </Link>
+          <h1 className="display">Order #{id}</h1>
+          {order ? (
+            <p className="lede num">
+              {money(order.total_amount)}, {getStatusMeta(order.status).label.toLowerCase()}, placed{' '}
+              {dateTime(order.created_at)}
+            </p>
+          ) : null}
         </div>
+      </div>
 
-        {loading ? <p className="muted">Loading…</p> : null}
-        {error ? <p className="auth-error">{error}</p> : null}
+      {error ? <p className="error">{error}</p> : null}
+      {loading ? <p className="muted">Loading order…</p> : null}
 
-        {order ? (
-          <>
-            <dl className="facts">
-              <dt>Change status</dt>
-              <dd>
-                <StatusSelect value={order.status} onChange={handleStatusChange} />
-              </dd>
-              <dt>Carrier</dt>
-              <dd>{order.carrier_display || '—'}</dd>
-              <dt>Tracking</dt>
-              <dd className="mono">{order.tracking_number || '—'}</dd>
-              <dt>Phone</dt>
-              <dd>{order.customer_phone || '—'}</dd>
-              <dt>Placed</dt>
-              <dd>{new Date(order.created_at).toLocaleString()}</dd>
-              <dt>Ship to</dt>
-              <dd>{order.shipping_address || '—'}</dd>
-            </dl>
+      {order ? (
+        <>
+          <div className="feature-row">
+            <ShippingLabel order={order} />
+            <ChatSupport orderId={order.id} />
+          </div>
 
-            <div className="section-head">
-              <h2>Items</h2>
-            </div>
-            {order.items?.length ? (
-              <table className="table">
-                <tbody>
-                  {order.items.map((item) => (
-                    <tr key={item.id}>
-                      <td>{item.product_name || `Product #${item.product}`}</td>
-                      <td className="num">× {item.quantity}</td>
-                      <td className="num">${item.price}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p className="muted">No line items on this order.</p>
-            )}
-          </>
-        ) : null}
-      </section>
+          <div className="detail-grid">
+            <section className="section detail-facts" aria-labelledby="facts-title">
+              <h2 id="facts-title" className="section-title">
+                Details
+              </h2>
+              <dl className="card facts">
+                <div>
+                  <dt>Status</dt>
+                  <dd>
+                    <StatusSelect value={order.status} onChange={handleStatusChange} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Carrier</dt>
+                  <dd>{order.carrier_display || '—'}</dd>
+                </div>
+                <div>
+                  <dt>Tracking</dt>
+                  <dd className="num">{order.tracking_number || '—'}</dd>
+                </div>
+                <div>
+                  <dt>Phone</dt>
+                  <dd className="num">{order.customer_phone || '—'}</dd>
+                </div>
+                <div>
+                  <dt>Last update</dt>
+                  <dd className="num">{dateTime(order.updated_at)}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section className="section detail-items" aria-labelledby="items-title">
+              <h2 id="items-title" className="section-title">
+                Items
+              </h2>
+              {items.length ? (
+                <div className="card table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Product</th>
+                        <th className="right">Qty</th>
+                        <th className="right">Price</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {items.map((item) => (
+                        <tr key={item.id}>
+                          <td>{item.product_name || `Product #${item.product}`}</td>
+                          <td className="right">{item.quantity}</td>
+                          <td className="right">{money(item.price)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <th scope="row">Order total</th>
+                        <td />
+                        <td className="right strong">
+                          {money(order.total_amount)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              ) : (
+                <div className="empty">No line items on this order.</div>
+              )}
+            </section>
+          </div>
+        </>
+      ) : null}
     </AppLayout>
   )
 }

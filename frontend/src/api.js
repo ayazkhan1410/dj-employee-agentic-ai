@@ -6,6 +6,12 @@ function getApiUrl() {
 
 const API_URL = getApiUrl()
 
+export function saveSession(data) {
+  localStorage.setItem('access', data.access)
+  localStorage.setItem('refresh', data.refresh)
+  localStorage.setItem('user', JSON.stringify(data.user))
+}
+
 function clearAuth() {
   localStorage.removeItem('access')
   localStorage.removeItem('refresh')

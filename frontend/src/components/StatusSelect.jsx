@@ -2,11 +2,11 @@ import { getStatusMeta } from './StatusBadge'
 
 const OPTIONS = ['pending', 'processing', 'shipped', 'delivered', 'cancelled']
 
-export default function StatusSelect({ value, onChange, disabled = false }) {
+export default function StatusSelect({ value, onChange, disabled = false, label = 'Order status' }) {
   return (
     <select
-      className="status-select"
-      aria-label="Order status"
+      className="select compact"
+      aria-label={label}
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}

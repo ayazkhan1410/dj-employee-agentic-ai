@@ -1,18 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { createOrder, deleteOrder, listOrders, patchOrder } from '../api'
 import AppLayout from '../components/AppLayout'
+import { getStatusMeta } from '../components/StatusBadge'
 import StatusSelect from '../components/StatusSelect'
+import { money, shortDate } from '../format'
+import useSession from '../hooks/useSession'
 
-const STATUS_OPTIONS = [
-  'pending',
-  'processing',
-  'shipped',
-  'delivered',
-  'cancelled',
+const STATUS_OPTIONS = ['pending', 'processing', 'shipped', 'delivered', 'cancelled']
+const CARRIERS = [
+  ['dhl', 'DHL'],
+  ['ups', 'UPS'],
+  ['fedex', 'FedEx'],
+  ['usps', 'USPS'],
+  ['other', 'Other'],
 ]
-
-const CARRIER_OPTIONS = ['dhl', 'ups', 'fedex', 'usps', 'other']
+const PAGE_SIZE = 5
 
 const EMPTY_FORM = {
   carrier: 'dhl',
@@ -24,37 +27,22 @@ const EMPTY_FORM = {
 }
 
 export default function Orders() {
-  const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const user = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem('user') || 'null')
-    } catch {
-      return null
-    }
-  }, [])
+  const { user, logout } = useSession()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const [orders, setOrders] = useState([])
   const [count, setCount] = useState(0)
   const [page, setPage] = useState(1)
-  const [pageSize] = useState(5)
   const [status, setStatus] = useState(searchParams.get('status') || '')
   const [carrier, setCarrier] = useState('')
   const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
   const [ordering, setOrdering] = useState('-created_at')
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    setStatus(searchParams.get('status') || '')
-    setPage(1)
-  }, [searchParams])
-
-  useEffect(() => {
-    if (!user) navigate('/login')
-  }, [user, navigate])
+  const creating = searchParams.get('new') === '1'
 
   const loadOrders = useCallback(async () => {
     setLoading(true)
@@ -62,10 +50,10 @@ export default function Orders() {
     try {
       const data = await listOrders({
         page,
-        page_size: pageSize,
+        page_size: PAGE_SIZE,
         status,
         carrier,
-        search,
+        search: query,
         ordering,
       })
       setOrders(data.results || [])
@@ -77,7 +65,7 @@ export default function Orders() {
     } finally {
       setLoading(false)
     }
-  }, [page, pageSize, status, carrier, search, ordering])
+  }, [page, status, carrier, query, ordering])
 
   useEffect(() => {
     if (user) loadOrders()
@@ -85,13 +73,17 @@ export default function Orders() {
 
   if (!user) return null
 
-  const totalPages = Math.max(1, Math.ceil(count / pageSize))
+  const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE))
 
-  function logout() {
-    localStorage.removeItem('access')
-    localStorage.removeItem('refresh')
-    localStorage.removeItem('user')
-    navigate('/login')
+  function setCreating(open) {
+    const next = new URLSearchParams(searchParams)
+    if (open) next.set('new', '1')
+    else next.delete('new')
+    setSearchParams(next, { replace: true })
+  }
+
+  function update(field) {
+    return (event) => setForm({ ...form, [field]: event.target.value })
   }
 
   async function handleCreate(event) {
@@ -99,13 +91,11 @@ export default function Orders() {
     setSaving(true)
     setError('')
     try {
-      await createOrder({
-        ...form,
-        total_amount: form.total_amount,
-      })
+      await createOrder(form)
       setForm(EMPTY_FORM)
-      setPage(1)
-      await loadOrders()
+      setCreating(false)
+      if (page === 1) await loadOrders()
+      else setPage(1)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -123,7 +113,7 @@ export default function Orders() {
   }
 
   async function handleDelete(orderId) {
-    if (!window.confirm('Delete this order?')) return
+    if (!window.confirm(`Delete order #${orderId}? This cannot be undone.`)) return
     try {
       await deleteOrder(orderId)
       await loadOrders()
@@ -133,158 +123,210 @@ export default function Orders() {
   }
 
   return (
-    <AppLayout
-      user={user}
-      onLogout={logout}
-      title={`${count} ${count === 1 ? 'order' : 'orders'}`}
-      accent="on your account"
-      sub="Filter, check status or open one for details."
-    >
-      <section className="page">
+    <AppLayout user={user} onLogout={logout}>
+      <div className="page-head">
+        <div>
+          <h1 className="display">
+            {count} {count === 1 ? 'order' : 'orders'}
+          </h1>
+          <p className="lede">Search, filter by status or carrier, and open an order to chat about it.</p>
+        </div>
+        <button type="button" className={`btn ${creating ? 'quiet' : ''}`} onClick={() => setCreating(!creating)}>
+          {creating ? 'Close form' : 'New order'}
+        </button>
+      </div>
 
-        <form className="orders-filters" onSubmit={(e) => {
-          e.preventDefault()
-          setPage(1)
-          loadOrders()
-        }}>
+      {creating ? (
+        <form className="card create-panel" onSubmit={handleCreate}>
+          <h2>New order</h2>
+          <div className="form-grid">
+            <label className="field">
+              Carrier
+              <select className="select" value={form.carrier} onChange={update('carrier')}>
+                {CARRIERS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Tracking number
+              <input className="input" value={form.tracking_number} onChange={update('tracking_number')} />
+            </label>
+            <label className="field">
+              Phone
+              <input className="input" type="tel" value={form.customer_phone} onChange={update('customer_phone')} />
+            </label>
+            <label className="field">
+              Total amount
+              <input
+                className="input"
+                inputMode="decimal"
+                pattern="\d+(\.\d{1,2})?"
+                placeholder="0.00"
+                value={form.total_amount}
+                onChange={update('total_amount')}
+                required
+              />
+            </label>
+            <label className="field">
+              Status
+              <select className="select" value={form.status} onChange={update('status')}>
+                {STATUS_OPTIONS.map((value) => (
+                  <option key={value} value={value}>
+                    {getStatusMeta(value).label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field wide">
+              Shipping address
+              <input className="input" value={form.shipping_address} onChange={update('shipping_address')} />
+            </label>
+          </div>
+          <div className="form-actions">
+            <button type="submit" className="btn" disabled={saving}>
+              {saving ? 'Creating…' : 'Create order'}
+            </button>
+            <button type="button" className="btn quiet" onClick={() => setCreating(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      <section className="section" aria-label="Orders">
+        <form
+          className="toolbar"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault()
+            setPage(1)
+            setQuery(search.trim())
+          }}
+        >
+          <label className="sr-only" htmlFor="order-search">
+            Search orders
+          </label>
           <input
+            id="order-search"
+            className="input"
+            type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search tracking, address, phone"
+            placeholder="Tracking, address or phone"
           />
-          <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}>
+          <select
+            className="select"
+            aria-label="Status"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value)
+              setPage(1)
+            }}
+          >
             <option value="">All statuses</option>
             {STATUS_OPTIONS.map((value) => (
-              <option key={value} value={value}>{value}</option>
+              <option key={value} value={value}>
+                {getStatusMeta(value).label}
+              </option>
             ))}
           </select>
-          <select value={carrier} onChange={(e) => { setCarrier(e.target.value); setPage(1) }}>
+          <select
+            className="select"
+            aria-label="Carrier"
+            value={carrier}
+            onChange={(e) => {
+              setCarrier(e.target.value)
+              setPage(1)
+            }}
+          >
             <option value="">All carriers</option>
-            {CARRIER_OPTIONS.map((value) => (
-              <option key={value} value={value}>{value}</option>
+            {CARRIERS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
             ))}
           </select>
-          <select value={ordering} onChange={(e) => setOrdering(e.target.value)}>
-            <option value="-created_at">Newest</option>
-            <option value="created_at">Oldest</option>
-            <option value="-total_amount">Amount high → low</option>
-            <option value="total_amount">Amount low → high</option>
-            <option value="status">Status A → Z</option>
+          <select className="select" aria-label="Sort" value={ordering} onChange={(e) => setOrdering(e.target.value)}>
+            <option value="-created_at">Newest first</option>
+            <option value="created_at">Oldest first</option>
+            <option value="-total_amount">Highest total</option>
+            <option value="total_amount">Lowest total</option>
+            <option value="status">Status</option>
           </select>
-          <button type="submit" className="btn-space">Apply</button>
-        </form>
-
-        <details className="order-create-box">
-        <summary>New order</summary>
-        <form className="order-create" onSubmit={handleCreate}>
-          <div className="order-create-grid">
-            <select
-              value={form.carrier}
-              onChange={(e) => setForm({ ...form, carrier: e.target.value })}
-            >
-              {CARRIER_OPTIONS.map((value) => (
-                <option key={value} value={value}>{value}</option>
-              ))}
-            </select>
-            <input
-              value={form.tracking_number}
-              onChange={(e) => setForm({ ...form, tracking_number: e.target.value })}
-              placeholder="Tracking number"
-            />
-            <input
-              value={form.customer_phone}
-              onChange={(e) => setForm({ ...form, customer_phone: e.target.value })}
-              placeholder="Phone"
-            />
-            <input
-              value={form.total_amount}
-              onChange={(e) => setForm({ ...form, total_amount: e.target.value })}
-              placeholder="Total amount"
-              required
-            />
-            <select
-              value={form.status}
-              onChange={(e) => setForm({ ...form, status: e.target.value })}
-            >
-              {STATUS_OPTIONS.map((value) => (
-                <option key={value} value={value}>{value}</option>
-              ))}
-            </select>
-            <input
-              value={form.shipping_address}
-              onChange={(e) => setForm({ ...form, shipping_address: e.target.value })}
-              placeholder="Shipping address"
-            />
-          </div>
-          <button type="submit" className="btn-space" disabled={saving}>
-            {saving ? 'Saving…' : 'Create order'}
+          <button type="submit" className="btn quiet">
+            Search
           </button>
         </form>
-        </details>
 
-        {error ? <p className="auth-error">{error}</p> : null}
-        {loading ? <p className="muted">Loading…</p> : null}
+        {error ? <p className="error">{error}</p> : null}
 
         {orders.length ? (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Order</th>
-                <th>Placed</th>
-                <th>Carrier / tracking</th>
-                <th className="num">Total</th>
-                <th>Status</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((order) => (
-                <tr key={order.id}>
-                  <td>
-                    <Link to={`/orders/${order.id}`}>#{order.id}</Link>
-                  </td>
-                  <td>{new Date(order.created_at).toLocaleDateString()}</td>
-                  <td>
-                    {order.carrier_display || '—'}
-                    <span className="mono"> {order.tracking_number}</span>
-                  </td>
-                  <td className="num">${order.total_amount}</td>
-                  <td>
-                    <StatusSelect
-                      value={order.status}
-                      onChange={(next) => handleStatusChange(order.id, next)}
-                    />
-                  </td>
-                  <td className="num">
-                    <div className="row-actions">
-                      <Link to={`/orders/${order.id}`} className="pill-btn small">
-                        Details
-                      </Link>
-                      <button type="button" className="text-btn" onClick={() => handleDelete(order.id)}>
-                        Delete
-                      </button>
-                    </div>
-                  </td>
+          <div className="card table-wrap" aria-busy={loading}>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Placed</th>
+                  <th>Carrier and tracking</th>
+                  <th className="right">Total</th>
+                  <th>Status</th>
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : null}
-        {!loading && orders.length === 0 ? (
-          <p className="muted">No orders match these filters.</p>
+              </thead>
+              <tbody>
+                {orders.map((order) => (
+                  <tr key={order.id}>
+                    <td>
+                      <Link to={`/orders/${order.id}`} className="order-link">
+                        #{order.id}
+                      </Link>
+                    </td>
+                    <td className="soft">{shortDate(order.created_at)}</td>
+                    <td>
+                      {order.carrier_display || '—'}
+                      {order.tracking_number ? <span className="soft"> {order.tracking_number}</span> : null}
+                    </td>
+                    <td className="right">{money(order.total_amount)}</td>
+                    <td>
+                      <StatusSelect
+                        value={order.status}
+                        label={`Status of order ${order.id}`}
+                        onChange={(next) => handleStatusChange(order.id, next)}
+                      />
+                    </td>
+                    <td>
+                      <div className="row-actions">
+                        <Link to={`/orders/${order.id}`} className="btn quiet small">
+                          Open
+                        </Link>
+                        <button type="button" className="text-btn danger" onClick={() => handleDelete(order.id)}>
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : null}
 
-        <div className="orders-pagination">
-          <button
-            type="button"
-            className="text-btn"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
+        {loading && !orders.length ? <p className="muted">Loading orders…</p> : null}
+        {!loading && !error && orders.length === 0 ? (
+          <div className="empty">No orders match these filters.</div>
+        ) : null}
+
+        <div className="pager">
+          <button type="button" className="text-btn" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
             Previous
           </button>
-          <span>
-            Page {page} / {totalPages}
+          <span className="num">
+            Page {page} of {totalPages}
           </span>
           <button
             type="button"

@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { login } from '../api'
-import AppLayout from '../components/AppLayout'
+import { login, saveSession } from '../api'
+import AuthShell from '../components/AuthShell'
+import PasswordField from '../components/PasswordField'
 
 export default function Login() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -16,10 +16,7 @@ export default function Login() {
     setError('')
     setLoading(true)
     try {
-      const data = await login({ email, password })
-      localStorage.setItem('access', data.access)
-      localStorage.setItem('refresh', data.refresh)
-      localStorage.setItem('user', JSON.stringify(data.user))
+      saveSession(await login({ email, password }))
       navigate('/home')
     } catch (err) {
       setError(err.message)
@@ -29,55 +26,32 @@ export default function Login() {
   }
 
   return (
-    <AppLayout title="Sign in to" accent="your orders" sub="Tracking, status and refunds in one place.">
-      <section className="auth-box">
-
-        <form className="auth-form" onSubmit={handleSubmit}>
-          <label>
-            Email
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@email.com"
-              required
-              autoComplete="email"
-            />
-          </label>
-
-          <label>
-            Password
-            <div className="password-field">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Password"
-                required
-                autoComplete="current-password"
-              />
-              <button
-                type="button"
-                className="password-toggle"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? 'Hide' : 'Show'}
-              </button>
-            </div>
-          </label>
-
-          {error ? <p className="auth-error">{error}</p> : null}
-
-          <button className="btn-space" type="submit" disabled={loading}>
-            {loading ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
-
+    <AuthShell
+      title="Your orders and a support agent that checks them"
+      lede="Track parcels, change an order's status and ask the agent about delays or refunds. It looks up the order before it answers."
+      band="Sign in"
+    >
+      <form onSubmit={handleSubmit}>
+        <label className="field">
+          Email
+          <input
+            className="input"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoComplete="email"
+          />
+        </label>
+        <PasswordField id="login-password" value={password} onChange={setPassword} autoComplete="current-password" />
+        {error ? <p className="error">{error}</p> : null}
+        <button className="btn" type="submit" disabled={loading}>
+          {loading ? 'Signing in…' : 'Sign in'}
+        </button>
         <p className="auth-switch">
           New here? <Link to="/signup">Create an account</Link>
         </p>
-      </section>
-    </AppLayout>
+      </form>
+    </AuthShell>
   )
 }

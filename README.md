@@ -1,81 +1,109 @@
 # AI Employee
 
-**An order management app with an AI customer support agent that actually looks things up.** Customers sign in, see their orders and tracking, and chat with "Benjamin", a support agent that calls real backend tools to check order details, delivery status and refund history. Refund requests get escalated to a second "manager" agent that makes the decision. Every step the agent takes is logged and shown on a live dashboard.
+**An order desk with an AI support agent built in.** Customers sign in, follow each order on a shipping-label view (carrier, tracking, delivery steps) and chat with "Benjamin", a support agent scoped to that one order. A second dashboard shows every step the agent took: messages, tool calls, tool results and final replies.
 
-Built with Django REST Framework, React (Vite) and OpenRouter LLMs using OpenAI-style tool calling.
+Built with Django REST Framework, React 19 (Vite) and Claude through the Anthropic SDK. An earlier OpenRouter agent with tool calling and a manager agent for refunds is kept in the codebase.
 
-![Order with the support chat open](project-images/07-support-chat.png)
+![Overview: the active order as a shipping label, next to its support chat](project-images/02-overview.jpg)
 
 ## Screenshots
 
-All screenshots are from the running app with the built-in demo data (`seed_demo`).
+From the running app with the built-in demo data (`seed_demo`).
 
-| Today dashboard | Orders |
+| Overview | Orders |
 |---|---|
-| ![Home](project-images/03-home-dashboard.png) | ![Orders](project-images/04-orders.png) |
-| **Order detail** | **Agent logs dashboard** |
-| ![Order detail](project-images/05-order-detail.png) | ![Agent logs](project-images/06-agent-logs.png) |
-| **Sign in** | **Sign up** |
-| ![Login](project-images/01-login.png) | ![Signup](project-images/02-signup.png) |
-| **Dark mode** | |
-| ![Dark mode](project-images/08-dark-mode.png) | |
+| ![Overview](project-images/02-overview.jpg) | ![Orders with the new-order form open](project-images/03-orders.jpg) |
+| **Order detail** | **Agent logs** |
+| ![Order detail](project-images/04-order-detail.jpg) | ![Agent logs dashboard](project-images/05-agent-logs.jpg) |
+| **Dark theme** | **Sign in** |
+| ![Dark theme](project-images/06-dark-theme.jpg) | ![Sign in](project-images/01-sign-in.jpg) |
 
-> The agent logs dashboard fills up once the support agent has handled chats. Live agent replies need an OpenRouter API key (free models work), see [Configuration](#configuration).
+<img src="project-images/07-mobile.jpg" alt="Overview on a phone" width="260">
 
 ## Features
 
-- **Accounts**: sign up and sign in with JWT (SimpleJWT), per-user data
-- **Orders**: list with search, status and carrier filters, sorting and pagination; create orders; change status; order detail with items, carrier and tracking
-- **Today dashboard**: open orders, what's on the way, recent deliveries
-- **AI support chat per order**: the agent only talks about the order it was opened from and trusts only the server's order and user IDs, never IDs typed by the customer
-- **Tool calling**: `get_order_details`, `check_delivery_status`, `get_refund_history`, `escalate_to_manager`, up to 5 tool rounds per reply
-- **Two-agent refunds**: the support agent hands refund cases to a manager agent, which reviews refund history and returns a final decision with a reason
-- **Agent logs dashboard**: every message, tool call, tool result and final reply is stored, with event mix, weekly activity, most used tools and busiest conversations, with live refresh
-- **Editable prompts**: agent behaviour lives in `support/system_prompt.md` and `support/manager_prompt.md`
-- **Light and dark mode**
-- **Django admin** for users, orders, products, refunds, conversations and logs
+**For customers**
+
+- Sign up and sign in with email and password (JWT, refreshed automatically)
+- Overview: order count, what is on the road, the most relevant order as a shipping label with a barcode drawn from its tracking number, and the last 5 orders
+- Orders: search by tracking, address or phone; filter by status and carrier; sort by date, total or status; pages of 5; create, re-status and delete orders
+- Order detail: shipping label with delivery steps, details, line items and order total
+- Support chat on every order: the earlier conversation is restored when you come back
+
+**For whoever runs support**
+
+- Agent logs dashboard: totals per event type, activity over the last 7 days, event mix, tools used, busiest conversations and a step-by-step feed
+- Click a number, a day, an event type or a conversation to filter the feed; live refresh every 12 seconds, which can be paused
+- Agent behaviour lives in plain Markdown: `support/system_prompt.md` and `support/manager_prompt.md`
+- Django admin for users, products, orders, refunds, conversations and agent logs
+
+**Interface**
+
+- Light and dark theme, following the system setting until you pick one (saved in the browser)
+- Responsive from 320 px phones up to wide desktops: the label and chat stack, tables scroll sideways
+- One load animation per page: the label prints in, the barcode draws, the delivery steps fill. Chat messages and chart bars ease in. All motion is switched off for people who set "reduce motion"
+- Keyboard focus rings, a skip link, labelled controls and text colours picked to meet WCAG AA contrast
+
+## How the support agent works
+
+The chat on an order calls `POST /api/support/chat/<order_id>/`. The view checks the order belongs to the signed-in user, stores the message in that order's conversation and asks the agent for a reply. The agent is only ever given the server's order and user IDs, never IDs typed by the customer.
+
+There are two agent implementations in `support/`:
+
+| | `agent_v2.py` (active) | `agent.py` (v1, kept for reference) |
+|---|---|---|
+| Model | Claude Haiku through the Anthropic SDK | Any OpenAI-compatible model through OpenRouter |
+| Tools | Schemas and `execute_tool` for `get_order_details`, `get_refund_history`, `check_delivery_status` are written; they are not yet passed to the model call | `get_order_details`, `check_delivery_status`, `get_refund_history`, `escalate_to_manager`, up to 5 tool rounds per reply |
+| Refunds | Answered from the system prompt | Handed to a manager agent that reviews refund history and returns a decision with a reason |
+| Agent logs | Not written yet | Every step written to `AgentLog`, which feeds the dashboard |
+
+v2 is work in progress. Until it writes `AgentLog` rows, the agent logs dashboard only shows conversations handled by v1. To switch back to v1, swap the commented lines in `ChatSupportOrderDetailAPIView.post` in `support/views.py`.
 
 ## Tech stack
 
 | Layer | Tech |
 |---|---|
-| Backend | Django 6, Django REST Framework, SimpleJWT |
-| Database | MySQL 8 (Docker); SQLite works for quick local runs |
-| AI | OpenRouter chat completions with tool calling (any OpenAI-compatible model) |
-| Frontend | React + Vite |
-| Run | Docker Compose (MySQL + backend + frontend) |
+| Backend | Python, Django 6.1, Django REST Framework, SimpleJWT, django-cors-headers |
+| Database | MySQL 8.4 in Docker; SQLite for quick local runs |
+| AI | Anthropic SDK (Claude Haiku); OpenRouter chat completions for v1 |
+| Frontend | React 19, React Router 7, Vite 8, plain CSS with theme tokens, Archivo from Google Fonts |
+| Tooling | Ruff (Python), oxlint (JavaScript) |
+| Run | Docker Compose: MySQL, backend and frontend |
 
-## Quick start (Docker)
+## Quick start with Docker
 
 ```bash
 cp .env.example .env
-# edit .env: set SECRET_KEY, DB_PASSWORD and LANDING_CHAT_SUPPORT_API_KEY
+```
 
+Edit `.env`: set `SECRET_KEY`, `DB_PASSWORD` and `ANTHROPIC_API_KEY` (and `LANDING_CHAT_SUPPORT_API_KEY` only if you switch to the v1 agent).
+
+```bash
 docker compose up --build
 ```
 
-| Service   | URL                         |
-|-----------|-----------------------------|
-| Frontend  | http://localhost:3000       |
-| Backend   | http://localhost:9000       |
-| Admin     | http://localhost:9000/admin |
+| Service | URL |
+|---|---|
+| App | http://localhost:3000 |
+| API | http://localhost:9000 |
+| Django admin | http://localhost:9000/admin |
 
-Demo data and logins are seeded when the backend starts:
+On every start the backend waits for MySQL, runs migrations and seeds demo data:
 
-| Email               | Password    |
-|---------------------|-------------|
-| `admin@example.com` | `1234`      |
+| Email | Password |
+|---|---|
+| `admin@example.com` | `1234` |
 | `alice@example.com` | `alice1234` |
-| `bob@example.com`   | `bob1234`   |
-| `cara@example.com`  | `cara1234`  |
+| `bob@example.com` | `bob1234` |
+| `cara@example.com` | `cara1234` |
 
-Django admin: username `admin` / password `1234`. Change these before deploying anywhere public.
+Django admin: username `admin`, password `1234`. Change these before deploying anywhere public.
 
 ## Local setup without Docker (SQLite)
 
 ```bash
 python -m venv venv && source venv/bin/activate
-pip install -r requirements.txt     # mysqlclient needs MySQL client headers; skip it if you use SQLite
+pip install -r requirements.txt   # mysqlclient needs MySQL client headers; skip it if you only use SQLite
 cp .env.example .env
 ```
 
@@ -90,43 +118,82 @@ DB_NAME=db.sqlite3
 python manage.py migrate
 python manage.py seed_demo
 python manage.py runserver 9000
+```
 
-# new terminal
+In a second terminal:
+
+```bash
 cd frontend
 npm ci
 npm run dev        # http://localhost:3000
 ```
 
-To use the Docker MySQL from a local shell instead, keep `DB_HOST=127.0.0.1` and `DB_PORT=3307` (Compose publishes MySQL on host port 3307).
+The API only accepts browser requests from port 3000 (localhost and private LAN addresses, see `CORS_ALLOWED_ORIGIN_REGEXES` in `ai_employee/settings.py`), so keep the frontend on that port or add your origin to `CORS_ALLOWED_ORIGINS`.
+
+To use the Docker MySQL from a local shell, keep `DB_HOST=127.0.0.1` and `DB_PORT=3307`: Compose publishes MySQL on host port 3307.
 
 ## Configuration
 
 | Variable | Purpose |
 |---|---|
-| `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` | Django core settings |
-| `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Database |
-| `CORS_ALLOWED_ORIGINS` | Frontend origins allowed to call the API |
-| `LANDING_CHAT_SUPPORT_API_KEY` | OpenRouter API key for the support and manager agents |
-| `LANDING_CHAT_MODELS` | Comma-separated OpenRouter model IDs, the first one is used |
-| `OPENROUTER_BASE_URL` | Defaults to `https://openrouter.ai/api/v1` |
+| `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `TIME_ZONE` | Django core settings (`TIME_ZONE` defaults to `Asia/Karachi`) |
+| `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `MYSQL_ROOT_PASSWORD` | Database |
+| `CORS_ALLOWED_ORIGINS` | Extra frontend origins allowed to call the API |
+| `JWT_ACCESS_DAYS`, `JWT_REFRESH_DAYS` | Token lifetimes, 1 and 7 days by default |
+| `PAGE_SIZE` | Default page size for order lists |
+| `ANTHROPIC_API_KEY` | Required: the active support agent (v2) reads it when the app starts |
+| `CLAUDE_MODEL_HAIKU`, `CLAUDE_MODEL_SONNET` | Claude model IDs, default `claude-haiku-5-5` and `claude-sonnet-5-5` |
+| `LANDING_CHAT_SUPPORT_API_KEY`, `LANDING_CHAT_MODELS`, `OPENROUTER_BASE_URL` | OpenRouter key, models and URL for the v1 agent |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional, only for `test_gemini.py` |
-| `VITE_API_URL` | Backend URL used by the frontend |
+| `VITE_API_URL` | API URL the frontend calls; defaults to the page's host on port 9000 |
 
-### Getting an OpenRouter key
+Get an Anthropic key from the [Claude Console](https://console.anthropic.com) under API keys. For v1, create a key at [openrouter.ai](https://openrouter.ai) under Keys; models ending in `:free` cost nothing. Never commit `.env`, and replace any key that has been exposed.
 
-1. Sign in at [openrouter.ai](https://openrouter.ai) and open **Keys**.
-2. Create a key and put it in `.env` as `LANDING_CHAT_SUPPORT_API_KEY`.
-3. Models ending in `:free` cost nothing and are fine for development.
+The `test_claude.py`, `test_openrouter.py` and `test_gemini.py` scripts at the root check that a key and model answer.
 
-Never commit `.env`. If a key is ever exposed, delete it and create a new one.
+## API
 
-### Optional: Gemini test script
+All endpoints except sign-up, sign-in and token refresh need `Authorization: Bearer <access token>`.
 
-`test_gemini.py` checks a Google Gemini key. Create a free key in [Google AI Studio](https://aistudio.google.com) (Dashboard → API Keys → Create API key, no billing needed), set `GEMINI_API_KEY` in `.env`, then run `python test_gemini.py`. A `503 UNAVAILABLE` means Google is busy, not that the key is wrong; retry or use a lighter model.
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/api/auth/signup/` | Create an account (`name`, `email`, `password`) |
+| `POST` | `/api/auth/login/` | Sign in with email and password, returns `access`, `refresh` and `user` |
+| `POST` | `/api/token/refresh/` | New access token from a refresh token |
+| `GET` | `/api/auth/me/` | The signed-in user |
+| `GET` | `/api/orders/dashboard/` | Counts by status and carrier, last 7 days, last 5 orders |
+| `GET` `POST` | `/api/orders/` | List (`page`, `page_size`, `status`, `carrier`, `search`, `ordering`) or create an order |
+| `GET` `PUT` `PATCH` `DELETE` | `/api/orders/<id>/` | Read, update or delete one order |
+| `GET` `POST` | `/api/support/chat/<order_id>/` | Conversation history for an order, or send a message and get the agent's reply |
+| `GET` | `/api/support/agent-logs/` | Agent activity dashboard (`event_type`, `date`, `conversation_id` filters) |
+
+`/api/support/chat/` without an order ID is a placeholder that returns a fixed message.
 
 ## Project layout
 
-- `accounts/`: signup, login (JWT), current user
-- `orders/`: products, orders, refunds, dashboard API, `seed_demo` command
-- `support/`: conversations, the agent loop (`agent.py`), tools (`tools.py`), prompts, agent logs and dashboard API
-- `frontend/`: React UI (pages in `src/pages`, chat widget in `src/components/ChatSupport.jsx`)
+```
+accounts/          sign-up, sign-in (JWT by email), current user
+orders/            products, orders, order items, refund requests, dashboard API
+  utils/           status and carrier choices, dashboard builder, order helpers
+  management/      seed_demo command
+support/           conversations, messages, agent logs
+  agent_v2.py      active Claude agent
+  agent.py         v1 OpenRouter agent with tools and manager escalation
+  tools.py         order, refund and delivery lookups the agents call
+  *_prompt.md      system prompts for the support and manager agents
+ai_employee/       settings, URLs, pagination
+frontend/
+  src/pages/       Login, Signup, Home (overview), Orders, OrderDetail, AgentLogs
+  src/components/  AppLayout, Header, ShippingLabel, ChatSupport, AgentLogCharts, ...
+  src/index.css    theme tokens for light and dark
+  src/App.css      component styles and animations
+docker/            backend entrypoint: wait for MySQL, migrate, seed, run
+```
+
+## Development
+
+```bash
+ruff check .                  # Python lint
+cd frontend && npm run lint   # JavaScript lint
+cd frontend && npm run build  # production build into frontend/dist
+```
