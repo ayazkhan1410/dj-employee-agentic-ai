@@ -186,7 +186,7 @@ support/           conversations, messages, agent logs
 ai_employee/       settings, URLs, pagination
 frontend/
   src/pages/       Login, Signup, Home (overview), Orders, OrderDetail, AgentLogs
-  src/components/  AppLayout, Header, ShippingLabel, ChatSupport, AgentLogCharts, ...
+  src/components/  AppLayout, Header, ShippingLabel, DeliveryArt (3D drawings), ChatSupport, AgentLogCharts, ...
   src/index.css    theme tokens for light and dark
   src/App.css      component styles and animations
 docker/            backend entrypoint: wait for MySQL, migrate, seed, run
