@@ -1,0 +1,255 @@
+[
+  {
+    "model": "auth.user",
+    "pk": 5,
+    "fields": {
+      "password": "!",
+      "last_login": null,
+      "is_superuser": false,
+      "username": "fraud_test",
+      "first_name": "Fraud",
+      "last_name": "Test",
+      "email": "fraud.test@example.com",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2026-10-10T10:00:00Z",
+      "groups": [],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "orders.order",
+    "pk": 16,
+    "fields": {
+      "user": 5,
+      "carrier": "dhl",
+      "tracking_number": "DHL500016",
+      "shipping_address": "9 Saddar Road, Karachi",
+      "customer_phone": "+92-300-5555555",
+      "total_amount": "129.99",
+      "status": "delivered",
+      "created_at": "2026-10-12T10:00:00Z",
+      "updated_at": "2026-10-12T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.orderitem",
+    "pk": 26,
+    "fields": {
+      "order": 16,
+      "product": 1,
+      "quantity": 1,
+      "price": "129.99",
+      "created_at": "2026-10-12T10:00:00Z",
+      "updated_at": "2026-10-12T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.order",
+    "pk": 17,
+    "fields": {
+      "user": 5,
+      "carrier": "ups",
+      "tracking_number": "UPS500017",
+      "shipping_address": "9 Saddar Road, Karachi",
+      "customer_phone": "+92-300-5555555",
+      "total_amount": "79.00",
+      "status": "delivered",
+      "created_at": "2026-10-25T10:00:00Z",
+      "updated_at": "2026-10-25T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.orderitem",
+    "pk": 27,
+    "fields": {
+      "order": 17,
+      "product": 5,
+      "quantity": 1,
+      "price": "79.00",
+      "created_at": "2026-10-25T10:00:00Z",
+      "updated_at": "2026-10-25T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.order",
+    "pk": 18,
+    "fields": {
+      "user": 5,
+      "carrier": "fedex",
+      "tracking_number": "FEDEX500018",
+      "shipping_address": "9 Saddar Road, Karachi",
+      "customer_phone": "+92-300-5555555",
+      "total_amount": "79.98",
+      "status": "delivered",
+      "created_at": "2026-11-08T10:00:00Z",
+      "updated_at": "2026-11-08T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.orderitem",
+    "pk": 28,
+    "fields": {
+      "order": 18,
+      "product": 8,
+      "quantity": 2,
+      "price": "39.99",
+      "created_at": "2026-11-08T10:00:00Z",
+      "updated_at": "2026-11-08T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.order",
+    "pk": 19,
+    "fields": {
+      "user": 5,
+      "carrier": "usps",
+      "tracking_number": "USPS500019",
+      "shipping_address": "9 Saddar Road, Karachi",
+      "customer_phone": "+92-300-5555555",
+      "total_amount": "74.49",
+      "status": "delivered",
+      "created_at": "2026-11-22T10:00:00Z",
+      "updated_at": "2026-11-22T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.orderitem",
+    "pk": 29,
+    "fields": {
+      "order": 19,
+      "product": 2,
+      "quantity": 1,
+      "price": "49.99",
+      "created_at": "2026-11-22T10:00:00Z",
+      "updated_at": "2026-11-22T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.orderitem",
+    "pk": 30,
+    "fields": {
+      "order": 19,
+      "product": 3,
+      "quantity": 1,
+      "price": "24.50",
+      "created_at": "2026-11-22T10:00:00Z",
+      "updated_at": "2026-11-22T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.order",
+    "pk": 20,
+    "fields": {
+      "user": 5,
+      "carrier": "dhl",
+      "tracking_number": "DHL500020",
+      "shipping_address": "9 Saddar Road, Karachi",
+      "customer_phone": "+92-300-5555555",
+      "total_amount": "59.97",
+      "status": "delivered",
+      "created_at": "2026-12-05T10:00:00Z",
+      "updated_at": "2026-12-05T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.orderitem",
+    "pk": 31,
+    "fields": {
+      "order": 20,
+      "product": 4,
+      "quantity": 3,
+      "price": "19.99",
+      "created_at": "2026-12-05T10:00:00Z",
+      "updated_at": "2026-12-05T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.refundrequest",
+    "pk": 4,
+    "fields": {
+      "order": 16,
+      "reason": "Never received it",
+      "status": "rejected",
+      "created_at": "2026-10-20T10:00:00Z",
+      "updated_at": "2026-10-20T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.refundrequest",
+    "pk": 5,
+    "fields": {
+      "order": 17,
+      "reason": "Arrived damaged",
+      "status": "approved",
+      "created_at": "2026-10-30T10:00:00Z",
+      "updated_at": "2026-10-30T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.refundrequest",
+    "pk": 6,
+    "fields": {
+      "order": 18,
+      "reason": "Item not as described",
+      "status": "rejected",
+      "created_at": "2026-11-12T10:00:00Z",
+      "updated_at": "2026-11-12T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.refundrequest",
+    "pk": 7,
+    "fields": {
+      "order": 18,
+      "reason": "Item not as described",
+      "status": "rejected",
+      "created_at": "2026-11-15T10:00:00Z",
+      "updated_at": "2026-11-15T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.refundrequest",
+    "pk": 8,
+    "fields": {
+      "order": 19,
+      "reason": "Wrong item received",
+      "status": "approved",
+      "created_at": "2026-11-26T10:00:00Z",
+      "updated_at": "2026-11-26T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.refundrequest",
+    "pk": 9,
+    "fields": {
+      "order": 19,
+      "reason": "Never received it",
+      "status": "rejected",
+      "created_at": "2026-11-29T10:00:00Z",
+      "updated_at": "2026-11-29T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.refundrequest",
+    "pk": 10,
+    "fields": {
+      "order": 20,
+      "reason": "Arrived damaged",
+      "status": "rejected",
+      "created_at": "2026-12-08T10:00:00Z",
+      "updated_at": "2026-12-08T10:00:00Z"
+    }
+  },
+  {
+    "model": "orders.refundrequest",
+    "pk": 11,
+    "fields": {
+      "order": 20,
+      "reason": "Changed my mind",
+      "status": "pending",
+      "created_at": "2026-12-12T10:00:00Z",
+      "updated_at": "2026-12-12T10:00:00Z"
+    }
+  }
+]
