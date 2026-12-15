@@ -1,3 +1,5 @@
+import { StatusArt } from './DeliveryArt'
+
 const STATUS_META = {
   pending: { label: 'Pending', tone: 'pending' },
   processing: { label: 'Processing', tone: 'processing' },
@@ -12,5 +14,10 @@ export function getStatusMeta(status) {
 
 export default function StatusBadge({ status }) {
   const meta = getStatusMeta(status)
-  return <span className={`status ${meta.tone}`}>{meta.label}</span>
+  return (
+    <span className={`status has-art ${meta.tone}`}>
+      <StatusArt status={status} />
+      {meta.label}
+    </span>
+  )
 }

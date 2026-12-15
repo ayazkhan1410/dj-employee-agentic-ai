@@ -10,6 +10,7 @@ import {
 } from '../components/AgentLogCharts'
 import AppLayout from '../components/AppLayout'
 import useSession from '../hooks/useSession'
+import { Loading } from '../components/DeliveryArt'
 
 const REFRESH_MS = 12000
 
@@ -85,7 +86,7 @@ export default function AgentLogs() {
       </div>
 
       {error ? <p className="error">{error}</p> : null}
-      {loading && !dashboard ? <p className="muted">Loading agent activity…</p> : null}
+      {loading && !dashboard ? <Loading>Loading agent activity…</Loading> : null}
 
       {dashboard ? (
         <>

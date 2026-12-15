@@ -669,15 +669,19 @@
   max-width: 180px;
   height: var(--art-h);
   margin-bottom: 30px;
-  overflow: visible;
-  color: var(--ink-3);
   animation: art-in 420ms var(--ease) both;
   animation-delay: calc(520ms + var(--i, 0) * 110ms);
   transition: opacity 200ms var(--ease), filter 200ms var(--ease);
 }
 
-.step-art polygon,
-.step-art rect {
+.art {
+  display: block;
+  overflow: visible;
+  color: var(--ink-3);
+}
+
+.art polygon,
+.art rect {
   stroke: rgba(28, 31, 36, 0.28);
   stroke-width: 0.6;
   stroke-linejoin: round;
@@ -704,7 +708,7 @@
   }
 }
 
-.step-art g {
+.art g {
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -716,11 +720,11 @@
 }
 
 /* Placed: the parcel floats while it waits to be picked */
-.current .art-float {
+.is-live .art-float {
   animation: float 2.4s ease-in-out infinite;
 }
 
-.current .art-parcel .art-shadow {
+.is-live.art-parcel .art-shadow {
   transform-box: fill-box;
   transform-origin: center;
   animation: shadow-breathe 2.4s ease-in-out infinite;
@@ -744,7 +748,7 @@
   opacity: 0;
 }
 
-.current .art-conveyor {
+.is-live .art-conveyor {
   animation: conveyor 2.2s var(--ease) infinite;
 }
 
@@ -764,20 +768,20 @@
 }
 
 /* Shipped: the truck is on the road */
-.current .art-truck {
+.is-live .art-truck {
   animation: drive-in 900ms var(--ease) both;
   animation-delay: calc(520ms + var(--i, 0) * 110ms);
 }
 
-.current .art-body {
+.is-live .art-body {
   animation: rumble 0.5s ease-in-out infinite;
 }
 
-.current .art-wheel {
+.is-live .art-wheel {
   animation: spin 0.6s linear infinite;
 }
 
-.current .art-speed {
+.is-live .art-speed {
   animation: speed 0.9s linear infinite;
 }
 
@@ -814,12 +818,12 @@
 }
 
 /* Delivered: the parcel lands at the door and gets a tick */
-.current .art-dropoff {
+.is-live .art-dropoff {
   animation: drop 520ms var(--ease) both;
   animation-delay: 1.1s;
 }
 
-.current .art-check {
+.is-live .art-check {
   animation: pop 420ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
   animation-delay: 1.5s;
 }
@@ -841,6 +845,121 @@
   }
   to {
     opacity: 1;
+  }
+}
+
+/* Drawings outside the label: badges, loading, empty states, sign-in scene */
+.is-live .art-cross {
+  animation: pop 420ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  animation-delay: 600ms;
+}
+
+.is-live .art-dot {
+  animation: typing 1s var(--ease) infinite;
+  animation-delay: calc(var(--d, 0) * 160ms);
+}
+
+.status.has-art::before {
+  display: none;
+}
+
+.status-art {
+  width: 40px;
+  height: 31px;
+  margin: -4px 0;
+  flex: none;
+}
+
+.status-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink-2);
+}
+
+.loading-art {
+  width: 64px;
+  height: 48px;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.empty-art {
+  width: 120px;
+  height: 92px;
+}
+
+.cancel-note {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  color: var(--ink-2);
+}
+
+.cancel-note p {
+  margin: 0;
+  max-width: 36ch;
+}
+
+.cancel-art {
+  width: 140px;
+  height: 108px;
+  flex: none;
+}
+
+.scene {
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+  margin-top: 40px;
+}
+
+.scene-road {
+  stroke: var(--line-strong);
+  stroke-width: 3;
+  stroke-dasharray: 14 10;
+  stroke-linecap: round;
+  animation: road 0.9s linear infinite;
+}
+
+.scene .art-truck {
+  animation: none;
+}
+
+.scene-drive {
+  animation: haul 7s var(--ease) infinite;
+}
+
+@keyframes road {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes haul {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  10%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(170px);
   }
 }
 

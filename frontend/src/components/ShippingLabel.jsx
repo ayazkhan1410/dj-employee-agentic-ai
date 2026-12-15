@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { shortDate } from '../format'
-import StepArt from './DeliveryArt'
+import { Drawing, StepArt } from './DeliveryArt'
 
 const STEPS = ['pending', 'processing', 'shipped', 'delivered']
 const STEP_LABELS = ['Placed', 'Processing', 'Shipped', 'Delivered']
@@ -74,7 +74,10 @@ export default function ShippingLabel({ order, linkToOrder = false }) {
           <div className="tracking none">Tracking number appears once it ships</div>
         )}
         {cancelled ? (
-          <p className="muted">This order was cancelled on {shortDate(order.updated_at)}.</p>
+          <div className="cancel-note">
+            <Drawing name="cancelled" live className="cancel-art" />
+            <p>This order was cancelled on {shortDate(order.updated_at)}. Nothing will ship.</p>
+          </div>
         ) : (
           <ol className="steps">
             {STEP_LABELS.map((label, index) => {
@@ -90,7 +93,7 @@ export default function ShippingLabel({ order, linkToOrder = false }) {
                   style={{ '--i': index }}
                   aria-current={current ? 'step' : undefined}
                 >
-                  <StepArt index={index} />
+                  <StepArt index={index} live={current} />
                   {label}
                   {note ? <small>{note}</small> : null}
                 </li>

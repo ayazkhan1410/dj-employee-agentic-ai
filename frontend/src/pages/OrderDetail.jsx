@@ -8,6 +8,7 @@ import { getStatusMeta } from '../components/StatusBadge'
 import StatusSelect from '../components/StatusSelect'
 import { dateTime, money } from '../format'
 import useSession from '../hooks/useSession'
+import { EmptyState, Loading } from '../components/DeliveryArt'
 
 export default function OrderDetail() {
   const { id } = useParams()
@@ -63,7 +64,7 @@ export default function OrderDetail() {
       </div>
 
       {error ? <p className="error">{error}</p> : null}
-      {loading ? <p className="muted">Loading order…</p> : null}
+      {loading ? <Loading>Loading order…</Loading> : null}
 
       {order ? (
         <>
@@ -138,7 +139,7 @@ export default function OrderDetail() {
                   </table>
                 </div>
               ) : (
-                <div className="empty">No line items on this order.</div>
+                <EmptyState>No line items on this order.</EmptyState>
               )}
             </section>
           </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { dateTime } from '../format'
+import { EmptyState } from './DeliveryArt'
 
 const EVENT_COLORS = {
   support: 'var(--ink-2)',
@@ -219,7 +220,7 @@ export function AgentLogFeed({ logs, filtered }) {
           ))}
         </ol>
       ) : (
-        <div className="empty">No agent steps match these filters. Chat with support on an order, then refresh.</div>
+        <EmptyState art="chat">No agent steps match these filters. Chat with support on an order, then refresh.</EmptyState>
       )}
     </section>
   )

@@ -87,7 +87,7 @@ function House() {
         <rect x="68" y="79" width="8" height="8" fill="#c98f4f" />
         <polygon points="76,79 79,77 79,85 76,87" fill="#a87035" />
       </g>
-      <g className="art-check">
+      <g className="art-check art-badge">
         <circle cx="100" cy="22" r="10" fill="#2e7d4f" />
         <path d="M95.5 22.5l3 3 6-6.5" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
       </g>
@@ -95,19 +95,128 @@ function House() {
   )
 }
 
-const DRAWINGS = [
-  { Art: Parcel, kind: 'parcel', shadow: { cx: 62, rx: 36 } },
-  { Art: Warehouse, kind: 'warehouse', shadow: { cx: 60, rx: 44 } },
-  { Art: Truck, kind: 'truck', shadow: { cx: 60, rx: 50 } },
-  { Art: House, kind: 'house', shadow: { cx: 60, rx: 42 } },
-]
-
-export default function StepArt({ index }) {
-  const { Art, kind, shadow } = DRAWINGS[index]
+function CancelledParcel() {
   return (
-    <svg className={`step-art art-${kind}`} viewBox="-10 0 130 100" aria-hidden="true">
+    <g>
+      <g className="art-float">
+        <polygon points="30,40 44,31 94,31 80,40" fill="#d8c4a6" />
+        <rect x="30" y="40" width="50" height="45" fill="#b59a76" />
+        <polygon points="80,40 94,31 94,76 80,85" fill="#94795a" />
+        <polygon points="30,46 36,40 80,79 74,85" fill="#b3261e" />
+        <polygon points="74,40 80,46 36,85 30,79" fill="#d0453b" />
+      </g>
+      <g className="art-cross art-badge">
+        <circle cx="100" cy="22" r="10" fill="#b3261e" />
+        <path d="M96 18l8 8M104 18l-8 8" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
+      </g>
+    </g>
+  )
+}
+
+function OpenBox() {
+  return (
+    <g className="art-float">
+      <polygon points="44,41 94,41 99,27 49,27" fill="#d9a566" />
+      <polygon points="30,50 44,41 31,29 17,38" fill="#e8b878" />
+      <polygon points="30,50 44,41 94,41 80,50" fill="#6e4a26" />
+      <polygon points="80,50 94,41 107,50 93,59" fill="#b97f40" />
+      <rect x="30" y="50" width="50" height="38" fill="#c98f4f" />
+      <polygon points="80,50 94,41 94,79 80,88" fill="#a87035" />
+      <polygon points="30,50 80,50 74,60 24,60" fill="#e8b878" />
+    </g>
+  )
+}
+
+function ChatBubble() {
+  return (
+    <g className="art-float">
+      <rect x="30" y="19" width="66" height="46" rx="10" fill="#c99e10" />
+      <polygon points="44,72 42,86 58,72" fill="#c99e10" />
+      <rect x="20" y="26" width="66" height="46" rx="10" fill="#f5c518" />
+      <polygon points="34,71 32,86 48,71" fill="#f5c518" />
+      <circle className="art-dot" cx="40" cy="49" r="4" fill="#1c1f24" />
+      <circle className="art-dot" cx="53" cy="49" r="4" fill="#1c1f24" style={{ '--d': 1 }} />
+      <circle className="art-dot" cx="66" cy="49" r="4" fill="#1c1f24" style={{ '--d': 2 }} />
+    </g>
+  )
+}
+
+const DRAWINGS = {
+  parcel: { Art: Parcel, shadow: { cx: 62, rx: 36 } },
+  warehouse: { Art: Warehouse, shadow: { cx: 60, rx: 44 } },
+  truck: { Art: Truck, shadow: { cx: 60, rx: 50 } },
+  house: { Art: House, shadow: { cx: 60, rx: 42 } },
+  cancelled: { Art: CancelledParcel, shadow: { cx: 62, rx: 36 } },
+  openbox: { Art: OpenBox, shadow: { cx: 60, rx: 42 } },
+  chat: { Art: ChatBubble, shadow: { cx: 56, rx: 34 } },
+}
+
+const STEP_DRAWINGS = ['parcel', 'warehouse', 'truck', 'house']
+const STATUS_DRAWINGS = {
+  pending: 'parcel',
+  processing: 'warehouse',
+  shipped: 'truck',
+  delivered: 'house',
+  cancelled: 'cancelled',
+}
+
+// `live` turns on the looping motion; without it the drawing is still.
+export function Drawing({ name, live = false, className = '' }) {
+  const { Art, shadow } = DRAWINGS[name]
+  return (
+    <svg className={`art art-${name} ${live ? 'is-live' : ''} ${className}`} viewBox="-10 0 130 100" aria-hidden="true">
       <Shadow {...shadow} />
       <Art />
+    </svg>
+  )
+}
+
+export function StepArt({ index, live }) {
+  return <Drawing name={STEP_DRAWINGS[index]} live={live} className="step-art" />
+}
+
+export function StatusArt({ status }) {
+  const name = STATUS_DRAWINGS[status]
+  return name ? <Drawing name={name} className="status-art" /> : null
+}
+
+export function Loading({ children }) {
+  return (
+    <p className="loading" role="status">
+      <Drawing name="truck" live className="loading-art" />
+      {children}
+    </p>
+  )
+}
+
+export function EmptyState({ art = 'openbox', children }) {
+  return (
+    <div className="empty">
+      <Drawing name={art} live className="empty-art" />
+      <div>{children}</div>
+    </div>
+  )
+}
+
+// The truck hauls parcels from the warehouse to a house, on a loop.
+export function DeliveryScene() {
+  return (
+    <svg className="art scene is-live" viewBox="0 0 520 130" aria-hidden="true">
+      <path className="scene-road" d="M10 116H510" />
+      <g transform="translate(0 20)">
+        <Shadow cx={60} rx={44} />
+        <Warehouse />
+      </g>
+      <g transform="translate(400 20)">
+        <Shadow cx={60} rx={42} />
+        <House />
+      </g>
+      <g transform="translate(116 22)">
+        <g className="scene-drive">
+          <Shadow cx={60} rx={50} />
+          <Truck />
+        </g>
+      </g>
     </svg>
   )
 }
