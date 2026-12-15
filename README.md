@@ -39,7 +39,8 @@ From the running app with the built-in demo data (`seed_demo`).
 
 **Interface**
 
-- Light and dark theme, following the system setting until you pick one (saved in the browser)
+- Account menu in the header: your avatar is a 3D yellow parcel with your initials; it opens a label-style card with your name, email, quick links and Log out
+- Light and dark theme, switched with a sliding sun/moon toggle, following the system setting until you pick one (saved in the browser)
 - Responsive from 320 px phones up to wide desktops: the label and chat stack, tables scroll sideways
 - Each delivery step on the label has its own 3D drawing (parcel, warehouse, truck, house). Steps not reached yet wait in grey, and the current one is animated: the parcel floats while it waits, parcels roll out of the warehouse while processing, the truck drives with spinning wheels once shipped, and on delivery a parcel drops at the door with a green tick
 - The same drawings appear across the app: next to every order status in the tables, as the loading indicator (a truck on the move), in empty states (an open, empty box; a chat bubble on agent logs), on cancelled orders (a crossed-out parcel) and on the sign-in page, where a truck hauls parcels from the warehouse to a house
