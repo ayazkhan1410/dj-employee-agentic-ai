@@ -40,7 +40,7 @@ export default function Header({ user, onLogout }) {
       <div className="topbar-inner">
         <Link to={user ? '/home' : '/login'} className="brand">
           <span className="brand-mark" aria-hidden="true" />
-          AI Employee
+          Brightcart
         </Link>
         <nav className="nav" aria-label="Primary">
           {links.map(([to, label]) => (

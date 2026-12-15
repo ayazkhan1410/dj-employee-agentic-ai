@@ -1,4 +1,4 @@
-# AI Employee frontend
+# Brightcart frontend
 
 React 19 + Vite. See the [main README](../README.md) for setup, configuration and screenshots.
 

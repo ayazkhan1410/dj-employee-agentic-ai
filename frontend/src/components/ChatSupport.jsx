@@ -11,6 +11,13 @@ function welcomeMessage(orderId) {
   }
 }
 
+const QUICK_PROMPTS = [
+  'Where is my order?',
+  'What is my order status?',
+  'I want a refund',
+  'What is your return and exchange policy?',
+]
+
 function mapHistoryMessages(history, orderId) {
   if (!Array.isArray(history) || !history.length) return [welcomeMessage(orderId)]
 
@@ -80,9 +87,13 @@ export default function ChatSupport({ orderId = null }) {
     if (log) log.scrollTo({ top: log.scrollHeight, behavior: 'smooth' })
   }, [messages, typing])
 
-  async function sendMessage(event) {
+  function sendMessage(event) {
     event.preventDefault()
-    const text = message.trim()
+    submit(message)
+  }
+
+  async function submit(raw) {
+    const text = raw.trim()
     if (!text || typing || loadingHistory) return
 
     setError('')
@@ -113,6 +124,8 @@ export default function ChatSupport({ orderId = null }) {
   }
 
   const busy = typing || loadingHistory
+  // Only a brand-new chat (just the welcome bubble) shows the starter prompts
+  const showQuickPrompts = !loadingHistory && messages.length === 1 && messages[0].id === 'welcome'
   const status = loadingHistory
     ? 'Loading earlier messages'
     : restored
@@ -132,6 +145,15 @@ export default function ChatSupport({ orderId = null }) {
             {item.text}
           </div>
         ))}
+        {showQuickPrompts && !typing ? (
+          <div className="quick-prompts">
+            {QUICK_PROMPTS.map((prompt) => (
+              <button key={prompt} type="button" onClick={() => submit(prompt)}>
+                {prompt}
+              </button>
+            ))}
+          </div>
+        ) : null}
         {busy ? (
           <div className="bubble agent typing" aria-label={typing ? 'Agent is replying' : 'Loading'}>
             <i />

@@ -1,4 +1,4 @@
-# AI Employee
+# Brightcart
 
 **An order desk with an AI support agent built in.** Customers sign in, follow each order on a shipping-label view (carrier, tracking, animated delivery steps) and chat with "Benjamin", a support agent scoped to that one order. A second dashboard shows every step the agent took: messages, tool calls, tool results and final replies.
 

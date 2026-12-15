@@ -15,7 +15,7 @@ export default function AuthShell({ title, lede, band, children }) {
         <div className="card label-card auth-card">
           <div className="label-band">
             <span>{band}</span>
-            <span>AI Employee</span>
+            <span>Brightcart</span>
           </div>
           {children}
           <div className="auth-code">
