@@ -100,9 +100,9 @@ def execute_tool(tool_name, tool_input):
 # agent loop --> while loop that loops until task is done
 def support_agent_tool_v2(conversation_id, order_id, user_id):
     try:
-        conversation = Conversation.objects.get(id=conversation_id)
-
         conversation_messages = []
+
+        conversation = Conversation.objects.get(id=conversation_id)
         for msg in conversation.messages.order_by("created_at"):
             conversation_messages.append({
                 "role": msg.role,
@@ -113,21 +113,48 @@ def support_agent_tool_v2(conversation_id, order_id, user_id):
             f"{SUPPORT_SYSTEM_PROMPT}\n\n"
             f"This conversation is about order {order_id} and user {user_id}. "
         )
-        response = client.messages.create(
-            model=config("CLAUDE_MODEL_HAIKU"),
-            max_tokens=1024,
-            system=system,
-            messages=conversation_messages
-        )
 
-        print('RESPONSE ==========', response)
-        reply_texts = [
-            block.text
-            for block in response.content
-            if block.type == "text"
-        ]
-        print('REPLY TEXT =======', reply_texts)
-        return "\n".join(reply_texts)
+        while True:
+            response = client.messages.create(
+                model=config("CLAUDE_MODEL_HAIKU"),
+                max_tokens=1024,
+                system=system,
+                tools=SUPPORT_TOOLS,
+                messages=conversation_messages,
+            )
+
+            if response.stop_reason == "end_turn":
+                return "\n".join(
+                    block.text
+                    for block in response.content
+                    if block.type == "text"
+                )
+
+            if response.stop_reason != "tool_use":
+                raise RuntimeError(
+                    f"Unexpected stop reason: {response.stop_reason}"
+                )
+
+            tool_results = []
+
+            for block in response.content:
+                if block.type == "tool_use":
+                    result = execute_tool(block.name, block.input)
+
+                    tool_results.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": str(result),
+                    })
+
+            conversation_messages.append({
+                "role": "assistant",
+                "content": response.content,
+            })
+            conversation_messages.append({
+                "role": "user",
+                "content": tool_results,
+            })
     except Exception as e:
         traceback.print_exc()
         print("ERROR IN SUPPORT AGENT ==========", str(e))
