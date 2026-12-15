@@ -82,39 +82,223 @@
   margin-left: auto;
 }
 
-.user-name {
+/* Theme switch: a sliding knob over a sun and a moon */
+.theme-switch {
+  position: relative;
+  width: 64px;
+  height: 32px;
+  border-radius: 16px;
+  border: 0;
+  padding: 0 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink-3);
+  background: var(--surface-2);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+
+.theme-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6c9, #f5c518 55%, #c99e10);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+  transition: transform 320ms var(--ease), background 320ms var(--ease);
+}
+
+.theme-switch.dark .theme-knob {
+  transform: translateX(32px);
+  background: radial-gradient(circle at 35% 30%, #ffffff, #d4d7dc 55%, #8d939c);
+}
+
+/* Profile chip and its label-style card */
+.profile {
+  position: relative;
+}
+
+.profile-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px 0 4px;
+  border-radius: 20px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
   font-size: 14px;
-  color: var(--ink-2);
-  padding: 0 4px;
-  max-width: 180px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease);
+}
+
+.profile-chip:hover,
+.profile-chip.open {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.profile-chip .avatar {
+  transition: transform 200ms var(--ease);
+}
+
+.profile-chip:hover .avatar {
+  transform: translateY(-2px) rotate(-4deg);
+}
+
+.profile-name {
+  max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.icon-btn {
-  width: 36px;
-  height: 36px;
-  display: inline-grid;
-  place-items: center;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink-2);
-  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+.chevron {
+  color: var(--ink-3);
+  transition: transform 200ms var(--ease);
 }
 
-.icon-btn:hover {
+.profile-chip.open .chevron {
+  transform: rotate(180deg);
+}
+
+.avatar {
+  flex: none;
+  overflow: visible;
+}
+
+.avatar polygon,
+.avatar rect {
+  stroke: rgba(28, 31, 36, 0.28);
+  stroke-width: 0.5;
+  stroke-linejoin: round;
+}
+
+.profile-card {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 20;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
   background: var(--surface);
+  border-radius: var(--r-card);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18), 0 0 0 1px var(--line);
+  transform-origin: top right;
+  animation: card-drop 260ms var(--ease) both;
+}
+
+@keyframes card-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+}
+
+.profile-card .label-band {
+  padding: 12px 20px;
+  font-size: 14px;
+}
+
+.profile-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.profile-who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.profile-who .avatar {
+  animation: float 2.4s ease-in-out infinite;
+}
+
+.profile-who div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.profile-who strong {
+  font-weight: 600;
+  font-stretch: 112%;
+  font-size: 17px;
+}
+
+.profile-who span {
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-body .barcode {
+  height: 28px;
+  animation: none;
+}
+
+.profile-links {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -8px;
+}
+
+.profile-links a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  text-decoration: none;
   color: var(--ink);
+  transition: background-color var(--t-fast) var(--ease);
 }
 
-.icon-btn svg {
-  transition: transform 300ms var(--ease);
+.profile-links a:hover {
+  background: var(--surface-2);
 }
 
-.icon-btn:active svg {
-  transform: rotate(-30deg);
+.link-art {
+  width: 34px;
+  height: 26px;
+  flex: none;
+  transition: transform 200ms var(--ease);
+}
+
+.profile-links a:hover .link-art {
+  transform: translateY(-2px);
+}
+
+.profile-logout {
+  width: 100%;
+  padding: 14px 20px;
+  border: 0;
+  border-top: 1px dashed var(--line-strong);
+  background: transparent;
+  color: var(--st-cancelled);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease);
+}
+
+.profile-logout:hover {
+  background: var(--surface-2);
 }
 
 .main {
@@ -1615,7 +1799,7 @@
     scrollbar-width: none;
   }
 
-  .user-name {
+  .profile-name {
     display: none;
   }
 
