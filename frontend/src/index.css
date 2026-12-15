@@ -143,6 +143,16 @@ button:disabled {
   border: 0;
 }
 
+/* Smooth fade between light and dark; reduced-motion rule below shortens it */
+.theme-fade,
+.theme-fade *,
+.theme-fade *::before,
+.theme-fade *::after {
+  transition: background-color 350ms var(--ease), color 350ms var(--ease),
+    border-color 350ms var(--ease), box-shadow 350ms var(--ease), fill 350ms var(--ease),
+    stroke 350ms var(--ease);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

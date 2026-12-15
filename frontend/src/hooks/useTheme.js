@@ -18,6 +18,10 @@ export default function useTheme() {
   }, [theme])
 
   function toggleTheme() {
+    // Class lives only during the switch so normal hovers/animations stay untouched
+    const root = document.documentElement
+    root.classList.add('theme-fade')
+    window.setTimeout(() => root.classList.remove('theme-fade'), 450)
     setTheme((current) => (current === 'light' ? 'dark' : 'light'))
   }
 
