@@ -1,0 +1,17 @@
+{% load desk %}
+<aside id="rail">
+  {% include 'admin/brand.html' %}
+  <nav aria-label="Admin pages">
+    <a href="{% url 'admin:index' %}" {% if request.resolver_match.url_name == 'index' %}aria-current="page"{% endif %}>{% icon 'overview' %}Overview</a>
+    {% for section, models in sections.items %}
+      <h2>{{ section }}</h2>
+      {% for model in models %}
+        <a href="{{ model.admin_url|default:model.add_url }}" {% if model.admin_url and model.admin_url in request.path %}aria-current="page"{% endif %} {% if model.admin_url and model.searchable %}data-collection{% endif %}>
+          {% icon model.object_name|lower %}{% if not model.admin_url %}Add {% endif %}{{ model.name }}
+        </a>
+      {% endfor %}
+    {% endfor %}
+  </nav>
+  <a class="docs" href="{% url 'swagger-ui' %}" target="_blank" rel="noopener">{% icon 'book' %}API documentation {% icon 'out' %}</a>
+</aside>
+<button id="scrim" type="button" aria-label="Close navigation"></button>

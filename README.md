@@ -249,6 +249,29 @@ sign-in, and token refresh.
 
 `/api/support/chat/` without an order ID is a placeholder that returns a fixed message.
 
+## Super Admin
+
+Open [Brightcart Admin](http://localhost:9000/admin/) with a staff account. The sun
+and moon buttons on the sign-in page and in the header switch between light and
+dark themes. The default is light. The browser saves the choice for the admin
+and shares it across open tabs on the same site.
+
+Use `Ctrl+K` or `⌘K` to jump to a page or search a record type. To read a saved chat,
+open **Support → Conversations** and select the conversation. Staff with message
+access can read the latest 50 messages in chronological order and follow
+**Manage messages** for the complete history.
+
+The [super_admin](super_admin/) app customizes Django's built-in admin. Django discovers
+its [admin package](super_admin/admin/__init__.py) at startup. Each module registers
+the existing models for one area of the business. The models, migrations and
+permissions stay with their original apps, so existing admin links still work.
+
+For the overview, [the template tags](super_admin/templatetags/desk.py) pass the
+staff member's permitted models to [the dashboard queries](super_admin/dashboard.py).
+For record pages, edit the relevant file in `super_admin/admin/` to change columns,
+filters or forms. Keep `super_admin` before `django.contrib.admin` in `INSTALLED_APPS`
+so Django finds the custom templates first.
+
 ## Project layout
 
 ```
@@ -268,6 +291,17 @@ support/           conversations, messages, agent logs
     execute_tool.py dispatches Claude tool calls
     tools.py       order, refund, and delivery lookups
   legacy/          v1 OpenRouter and OpenAI agents with support logging
+super_admin/       Django staff interface at /admin/
+  admin/           Django model registrations
+    accounts.py    users and access levels
+    orders.py      catalog, orders, items and refunds
+    support.py     conversations, messages and agent logs
+  dashboard.py     overview counts and recent records
+  display.py       shared columns, badges and formatting
+  templatetags/    navigation and template helpers
+  templates/admin/ page layouts and conversation transcript
+  static/super_admin/ stylesheet, keyboard shortcuts and icons
+  tests.py         admin pages, filtering and access checks
 ai_employee/       settings, URLs, pagination
 frontend/
   src/pages/       Login, Signup, Home (overview), Orders, OrderDetail, AgentLogs
@@ -279,11 +313,11 @@ docker/            backend entrypoint: wait for MySQL, migrate, seed, run
 
 ## Development
 
-Run the support and API tests offline from the project root with the virtual environment active.
+Run the admin, support and API tests offline from the project root with the virtual environment active.
 These tests use a temporary database and mock provider responses.
 
 ```bash
-DB_ENGINE=django.db.backends.sqlite3 DB_NAME=:memory: ANTHROPIC_API_KEY=offline-test python manage.py test support.tests ai_employee.tests
+DB_ENGINE=django.db.backends.sqlite3 DB_NAME=:memory: ANTHROPIC_API_KEY=offline-test python manage.py test super_admin support.tests ai_employee.tests
 ```
 
 ```bash

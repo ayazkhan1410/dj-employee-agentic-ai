@@ -1,0 +1,20 @@
+{% extends "admin/change_form.html" %}
+{% block form_top %}
+  {% if transcript != None %}
+    <section class="card transcript">
+      <div class="card-heading">
+        <h2>Conversation #{{ original.pk }}{% if original.total_messages > 50 %} · Last 50 messages{% endif %}</h2>
+        <a href="{% url 'admin:support_message_changelist' %}?conversation__id__exact={{ original.pk }}">Manage messages</a>
+      </div>
+      {% for message in transcript %}
+        <article>
+          <div>
+            <a href="{% url 'admin:support_message_change' message.pk %}">{{ message.get_role_display|title }}</a>
+            <time>{{ message.created_at|date:"M d, Y · H:i" }}</time>
+          </div>
+          <p>{{ message.content }}</p>
+        </article>
+      {% empty %}<p class="empty">No messages yet.</p>{% endfor %}
+    </section>
+  {% endif %}
+{% endblock %}

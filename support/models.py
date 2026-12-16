@@ -15,6 +15,9 @@ class Conversation(TimeStampedModel):
         null=True, blank=True
     )
 
+    def __str__(self):
+        return self.title or f"Conversation #{self.pk}"
+
 
 class Message(TimeStampedModel):
     conversation = models.ForeignKey(
@@ -22,6 +25,9 @@ class Message(TimeStampedModel):
     )
     role = models.CharField(max_length=255, choices=Role.choices)
     content = models.TextField()
+
+    def __str__(self):
+        return f"{self.get_role_display().title()} message #{self.pk}"
 
 
 class AgentLog(TimeStampedModel):
@@ -31,3 +37,6 @@ class AgentLog(TimeStampedModel):
     )
     event_type = models.CharField(max_length=255, choices=Event.choices)
     content = models.TextField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.get_event_type_display()} #{self.pk}"

@@ -1,0 +1,26 @@
+{% extends "admin/change_list.html" %}
+{% load admin_list desk %}
+{% block content_title %}<h1>{{ opts.verbose_name_plural|capfirst }} <span class="total">{{ cl.result_count }}</span></h1>{% endblock %}
+{% block filters %}{% endblock %}
+{% block search %}
+  <div class="record-tools">
+    {% if cl.search_fields %}
+      <form id="changelist-search" method="get" role="search">
+        <button type="submit" aria-label="Search">{% icon "search" %}</button>
+        <input id="searchbar" type="search" placeholder="{% if cl.search_help_text %}{{ cl.search_help_text }}{% else %}Search {{ opts.verbose_name_plural }}…{% endif %}" name="q" value="{{ cl.query }}" aria-label="Search {{ opts.verbose_name_plural }}">
+        {% for key, value in cl.params.items %}{% if key != 'q' and key != 'p' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+      </form>
+    {% endif %}
+    {% for spec in cl.filter_specs %}{% admin_list_filter cl spec %}{% endfor %}
+    {% if cl.has_active_filters or cl.query %}<a class="reset" href="{% reset_url cl %}">Clear all</a>{% endif %}
+  </div>
+{% endblock %}
+{% block result_list %}
+  {{ block.super }}
+  {% if not cl.result_count %}
+    <div class="empty">{% icon 'search' %}
+      {% if cl.query or cl.has_active_filters %}No matching {{ opts.verbose_name_plural }}. <a href="{% reset_url cl %}">Clear search and filters</a>
+      {% else %}No {{ opts.verbose_name_plural }} yet.{% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

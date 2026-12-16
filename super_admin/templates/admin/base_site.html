@@ -1,0 +1,47 @@
+{% extends "admin/base.html" %}
+{% load static desk admin_urls %}
+{% block title %}{{ title }} | Brightcart Admin{% endblock %}
+{% block dark-mode-vars %}
+  <script src="{% static 'super_admin/theme.js' %}" {% csp_nonce_attr %}></script>
+{% endblock %}
+{% block responsive %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'super_admin/desk.css' %}">
+  <script defer src="{% static 'super_admin/desk.js' %}"></script>
+{% endblock %}
+{% block header %}
+  {% if has_permission and request.resolver_match.url_name != 'login' %}
+    {% navigation available_apps as sections %}
+    {% include "admin/rail.html" %}
+    <header class="topbar">
+      <button type="button" id="nav-toggle" class="icon-button" aria-label="Toggle navigation" aria-controls="rail">{% icon 'panel' %}</button>
+      <nav class="trail" aria-label="Breadcrumb">
+        <a href="{% url 'admin:index' %}">Admin</a> {% icon 'next' %}
+        {% if opts %}{% if cl %}{{ opts.verbose_name_plural|capfirst }}{% else %}<a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>{% icon 'next' %}{{ title }}{% endif %}
+        {% elif request.resolver_match.url_name == 'index' %}Overview{% else %}{{ title }}{% endif %}
+      </nav>
+      <button type="button" class="quick" aria-haspopup="dialog">{% icon 'search' %}<span>Quick search</span><kbd>Ctrl K</kbd></button>
+      {% include 'admin/theme_switch.html' %}
+      <details class="profile">
+        <summary><span class="avatar">{{ user.get_username|first|upper }}</span><span>{% firstof user.get_short_name user.username %}</span>{% icon 'down' %}</summary>
+        <div class="menu">
+          <strong>{{ user.get_username }}</strong>
+          {% if user.has_usable_password %}<a href="{% url 'admin:password_change' %}">Change password</a>{% endif %}
+          <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
+        </div>
+      </details>
+    </header>
+    <dialog id="jump" aria-label="Quick search">
+      <div class="jump-search">{% icon 'search' %}<input type="search" autofocus aria-label="Find a page or search records" placeholder="Find a page or search records…"><button class="icon-button" aria-label="Close">{% icon 'close' %}</button></div>
+      <div class="jump-results"></div>
+    </dialog>
+  {% else %}
+    <div class="login-logo">
+      {% include 'admin/brand.html' %}
+      {% include 'admin/theme_switch.html' %}
+    </div>
+  {% endif %}
+{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block content_subtitle %}{% endblock %}

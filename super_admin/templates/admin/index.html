@@ -1,0 +1,84 @@
+{% extends "admin/base_site.html" %}
+{% load desk %}
+{% block title %}Overview | Brightcart Admin{% endblock %}
+{% block bodyclass %}desk-home{% endblock %}
+{% block content_title %}<h1>Overview</h1>{% endblock %}
+{% block object-tools %}
+  {% if perms.orders.add_order %}<a href="{% url 'admin:orders_order_add' %}" class="primary">{% icon 'plus' %}Add order</a>{% endif %}
+{% endblock %}
+{% block content %}
+{% overview as data %}
+{% if data.cards %}
+  <div class="metrics">
+    {% for card in data.cards %}
+      <a class="card metric" href="{{ card.admin_url }}">
+        <span class="tile">{% icon card.object_name|lower %}</span>
+        <span>{{ card.name }}<strong>{{ card.count }}</strong></span>{% icon 'out' %}
+      </a>
+    {% endfor %}
+  </div>
+{% endif %}
+{% if data.orders != None %}
+  <section class="card orders-panel">
+    <div class="card-heading">
+      <h2>Recent orders</h2>
+      <a href="{% url 'admin:orders_order_changelist' %}">View all orders {% icon 'arrow' %}</a>
+    </div>
+    <div class="scroll-table">
+      <table aria-label="Recent orders">
+        <thead><tr>
+          <th>Order</th><th>Customer</th>{% if data.show_items %}<th>Product</th>{% endif %}<th>Status</th><th>Date</th><th class="number">Total</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% for order in data.orders %}
+          <tr>
+            <th scope="row"><a href="{% url 'admin:orders_order_change' order.pk %}">#{{ order.pk }}</a></th>
+            <td class="buyer">{{ order.user|person }}</td>
+            {% if data.show_items %}
+              <td class="item">{% with items=order.items.all %}{% if items %}{{ items.0.product.name|truncatechars:30 }}{% if items|length > 1 %} <small>+{{ items|length|add:"-1" }} more</small>{% endif %}{% else %}—{% endif %}{% endwith %}</td>
+            {% endif %}
+            <td class="order-state">{% badge order.status order.get_status_display %}</td>
+            <td class="when">{{ order.created_at|date:"M d, Y" }}</td>
+            <td class="number">{{ order.total_amount|dollars }}</td>
+            <td>{% icon "next" %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="empty">No orders yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endif %}
+<div class="queues">
+  {% if data.refunds != None %}
+    <section class="card">
+      <div class="card-heading">
+        <h2>Refund requests</h2>
+        <a href="{% url 'admin:orders_refundrequest_changelist' %}">View all {% icon 'arrow' %}</a>
+      </div>
+      {% for refund in data.refunds %}
+        <a class="queue-row" href="{% url 'admin:orders_refundrequest_change' refund.pk %}">
+          <span>Order #{{ refund.order_id }}<small>{{ refund.reason|default:"No reason provided"|truncatechars:68 }}</small></span>
+          {% badge refund.status refund.get_status_display %}
+        </a>
+      {% empty %}<p class="empty">No refund requests yet.</p>{% endfor %}
+    </section>
+  {% endif %}
+  {% if data.conversations != None %}
+    <section class="card">
+      <div class="card-heading">
+        <h2>Recent conversations</h2>
+        <a href="{% url 'admin:support_conversation_changelist' %}">View all {% icon 'arrow' %}</a>
+      </div>
+      {% for item in data.conversations %}
+        <a class="queue-row" href="{% url 'admin:support_conversation_change' item.pk %}">
+          <span>{% firstof item.user.get_full_name item.user.username %}<small>{{ item.title|default:"Untitled conversation"|truncatechars:68 }}</small></span>
+          <time>{{ item.created_at|date:"M d" }}</time>
+        </a>
+      {% empty %}<p class="empty">No conversations yet.</p>{% endfor %}
+    </section>
+  {% endif %}
+</div>
+{% if not data.cards %}{% include "admin/app_list.html" with show_changelinks=True %}{% endif %}
+{% endblock %}

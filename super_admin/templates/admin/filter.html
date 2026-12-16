@@ -1,0 +1,13 @@
+{% load desk %}
+<details class="filter">
+  <summary>
+    {% icon 'filter' %}
+    {% for choice in choices %}{% if choice.selected and not forloop.first %}<span class="applied">{{ title|capfirst }} · {{ choice.display }}</span>{% endif %}{% endfor %}
+    <span class="placeholder">{{ title|capfirst }}</span>{% icon 'down' %}
+  </summary>
+  <div class="menu">
+    {% for choice in choices %}
+      <a href="{{ choice.query_string|iriencode }}" {% if choice.selected %}aria-current="true"{% endif %}>{{ choice.display }}</a>
+    {% endfor %}
+  </div>
+</details>

@@ -2,22 +2,35 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import User
 
+from super_admin.display import badge, identity, local_date
+
 admin.site.unregister(User)
 
 
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):
-    list_display = (
-        "id",
-        "username",
-        "email",
-        "first_name",
-        "last_name",
-        "is_staff",
-        "is_active",
-        "date_joined",
-    )
-    list_display_links = ("id", "username")
+    list_display = ("id", "person", "username", "access", "state", "joined")
+    list_display_links = ("id", "person")
+    list_per_page = 20
+
+    @admin.display(description="User", ordering="first_name")
+    def person(self, obj):
+        return identity(obj)
+
+    @admin.display(description="Access", ordering="is_staff")
+    def access(self, obj):
+        if obj.is_superuser:
+            return "Super admin"
+        return "Staff" if obj.is_staff else "Customer"
+
+    @admin.display(description="Status", ordering="is_active")
+    def state(self, obj):
+        return badge("active", "Active") if obj.is_active else badge("inactive", "Inactive")
+
+    @admin.display(description="Joined", ordering="date_joined")
+    def joined(self, obj):
+        return local_date(obj.date_joined)
+
     ordering = ("id",)
     search_fields = ("id", "username", "email", "first_name", "last_name")
     list_filter = ("is_staff", "is_superuser", "is_active", "groups")

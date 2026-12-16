@@ -1,4 +1,4 @@
-from baton.autodiscover import admin
+from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
@@ -6,7 +6,6 @@ from accounts.views import RefreshView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("baton/", include("baton.urls")),
 
     path("api/auth/", include("accounts.urls")),
     path(
