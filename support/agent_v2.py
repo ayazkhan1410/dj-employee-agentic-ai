@@ -117,6 +117,29 @@ SUPPORT_TOOLS = [
 ]
 
 
+# RISK TOOLS --> schema for the risk agent
+RISK_TOOLS = [
+    {
+        "name": "get_user_refund",
+        "description": (
+            "Fetch this user's refund pattern: totals by status, order "
+            "count, share of orders with a refund, refunds in the last "
+            "90 days, and the reasons given. Use this to judge risk."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "user_id": {
+                    "type": "integer",
+                    "description": "The id of the user",
+                },
+            },
+            "required": ["user_id"],
+        },
+    },
+]
+
+
 # save_manager_decision() --> store the decision so later turns see it
 def save_manager_decision(order_id, case_summary, decision):
     lines = decision.strip().lower().splitlines()
