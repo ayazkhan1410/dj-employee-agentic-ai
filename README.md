@@ -1,8 +1,8 @@
 # Brightcart
 
-**An order desk with an AI support agent built in.** Customers sign in, follow each order on a shipping-label view (carrier, tracking, animated delivery steps) and chat with "Benjamin", a support agent scoped to that one order. A second dashboard shows every step the agent took: messages, tool calls, tool results and final replies.
+Brightcart is a learning project for building an AI customer support team with Django REST Framework, React 19 and Claude. Customers track orders and chat with Benjamin about a specific order. For refunds, **Support gathers the facts, the Manager decides, and Risk advises when a pattern needs review.**
 
-Built with Django REST Framework, React 19 (Vite) and Claude through the Anthropic SDK. An earlier OpenRouter agent with tool calling and a manager agent for refunds is kept in the codebase.
+[Follow a refund through the agents](#how-a-refund-request-works) · [Run locally](#local-setup-without-docker-sqlite) · [Try the API](#api)
 
 ![Overview: the active order as a shipping label, next to its support chat](project-images/02-overview.jpg)
 
@@ -47,20 +47,85 @@ From the running app with the built-in demo data (`seed_demo`).
 - The label prints in, the barcode draws and the delivery steps fill when a page opens. Chat messages and chart bars ease in. All motion is switched off for people who set "reduce motion"
 - Keyboard focus rings, a skip link, labelled controls and text colours picked to meet WCAG AA contrast
 
-## How the support agent works
+## How a refund request works
 
-The chat on an order calls `POST /api/support/chat/<order_id>/`. The view checks the order belongs to the signed-in user, stores the message in that order's conversation and asks the agent for a reply. The agent is only ever given the server's order and user IDs, never IDs typed by the customer.
+An authenticated customer sends a message to `POST /api/support/chat/<order_id>/`.
+[The Django view](support/views.py) verifies that the customer owns the order, saves the
+message and calls `support_agent_v2` with the conversation, order and user IDs.
 
-There are two agent implementations in `support/`:
+The diagram follows a new refund request. Claude chooses tools based on the conversation,
+the tool results and each agent's instructions. Django executes the requested functions.
 
-| | `utils/agent_v2.py` (active) | `legacy/agent.py` (v1, kept for reference) |
+```mermaid
+sequenceDiagram
+    participant C as Customer
+    participant S as Support
+    participant D as Django tools
+    participant M as Manager
+    participant R as Risk
+    C->>S: Request a refund for this order
+    S->>D: get_order_details(order_id)
+    D-->>S: Order status, items and amount
+    S->>D: get_refund_history(user_id)
+    D-->>S: Prior requests and outcomes
+    alt Pending or processing
+        S-->>C: Explain how to cancel the order
+    else Order eligible for manager review
+        S->>M: escalate_to_manager(case_summary)
+        opt Suspicious pattern across orders
+            M->>R: escalate_to_risk()
+            R->>D: get_user_refund_risk(user_id)
+            D-->>R: Counts, recent requests and reasons
+            R-->>M: Risk level, evidence and recommendation
+        end
+        M-->>S: Approve, deny or request further review
+        S-->>C: Explain the decision and next steps
+    end
+```
+
+The Manager applies the demo policy's seven-day window from delivery. A first-time request
+can go straight to a decision. If a pattern warrants a risk check and the analyst cannot
+return a verdict, the Manager is instructed to request further review.
+
+**What gets saved?** Django stores the customer's message and Support's final reply.
+An approval in chat is a simulated decision. The chat endpoint does not create or update
+a `RefundRequest`, send money or queue a human review.
+
+### Two examples from live Claude tests
+
+Both cases used synthetic customers and temporary databases. The results illustrate
+how the model chose tools in those runs. A clean history alone never guarantees approval.
+
+| Customer and order | Manager's action | Result |
 |---|---|---|
-| Model | Claude Haiku through the Anthropic SDK | Any OpenAI-compatible model through OpenRouter |
-| Tools | Each agent receives its own tool definitions from `utils/agent_tools.py`. Calls run through `utils/execute_tool.py`. | `get_order_details`, `check_delivery_status`, `get_refund_history`, `escalate_to_manager`, up to 5 tool rounds per reply |
-| Refunds | The support agent can escalate to the manager, who can ask the risk agent to review refund patterns. | Handed to a manager agent that reviews refund history and returns a decision with a reason |
-| Agent logs | Not written yet | Every step written to `AgentLog`, which feeds the dashboard |
+| First order, no previous refund requests. Customer reported a cracked earcup the day after delivery and could return the unused headphones in their original packaging. | Reviewed the case directly. No Risk call. | Approved a full refund including shipping. |
+| Four similar damage claims on four of five orders in 90 days. Three requests were denied and one was approved. | Consulted Risk, which identified the repeated claims and returned HIGH. | Denied the new request based on the pattern. |
 
-v2 is work in progress. The agent logs dashboard shows events written by v1. To switch back to v1, import `support_agent_tool` from `support.legacy.agent` and call it in `ChatSupportOrderDetailAPIView.post` in `support/views.py`.
+To try the first case in [Swagger UI](http://localhost:9000/api/docs/), sign in as a test
+customer with no refund history, choose a delivered headphones order and send this body
+to the order chat endpoint. Each live chat can make several billable model calls.
+
+```json
+{
+  "message": "My Wireless Headphones arrived yesterday. When I opened the box, the left earcup was cracked. I haven't used them and still have the original packaging. I can return them. Could I get a full refund?"
+}
+```
+
+### Where to follow the code
+
+| Start here | What to look for |
+|---|---|
+| [Agent loops](support/utils/agent_v2.py) | `support_agent_v2`, `manager_support_agent_v2` and `risk_support_agent_v2` each send tool results back to Claude until it replies or reaches the round limit. |
+| [Tool definitions](support/utils/agent_tools.py) | Each role gets its own list of tools and input schemas. |
+| [Tool dispatcher](support/utils/execute_tool.py) | Support passes the manager function as `run_manager`. When the Manager asks for Risk, the dispatcher calls `risk_support_agent_v2(user_id)` directly. |
+| [Database lookups](support/utils/tools.py) | The risk profile counts requests by status and within 90 days. The percentage counts distinct orders with any request, including rejected and pending requests. |
+| [Support](support/prompts/system_prompt.md), [Manager](support/prompts/manager_prompt.md) and [Risk](support/prompts/risk_prompt.md) | The prompts define the customer-facing reply, refund policy and risk criteria. Restart the backend after editing them. |
+
+The active Claude implementation prints tool calls to the backend console. The agent logs
+dashboard reads `AgentLog` entries from the [legacy implementation](support/legacy/agent.py),
+which supports OpenRouter and direct OpenAI Chat Completions. To try that implementation,
+call `support_agent_tool` from `support.legacy.agent` in `ChatSupportOrderDetailAPIView.post`
+in place of `support_agent_v2`.
 
 ## Tech stack
 
@@ -68,7 +133,7 @@ v2 is work in progress. The agent logs dashboard shows events written by v1. To 
 |---|---|
 | Backend | Python, Django 6.1, Django REST Framework, SimpleJWT, django-cors-headers |
 | Database | MySQL 8.4 in Docker; SQLite for quick local runs |
-| AI | Anthropic SDK (Claude Haiku); OpenRouter chat completions for v1 |
+| AI | Claude Haiku through the Anthropic SDK, with OpenRouter or OpenAI Chat Completions for v1 |
 | Frontend | React 19, React Router 7, Vite 8, plain CSS with theme tokens, Archivo from Google Fonts |
 | Tooling | Ruff (Python), oxlint (JavaScript) |
 | Run | Docker Compose: MySQL, backend and frontend |
@@ -79,7 +144,7 @@ v2 is work in progress. The agent logs dashboard shows events written by v1. To 
 cp .env.example .env
 ```
 
-Edit `.env`: set `SECRET_KEY`, `DB_PASSWORD` and `ANTHROPIC_API_KEY` (and `LANDING_CHAT_SUPPORT_API_KEY` only if you switch to the v1 agent).
+Set `SECRET_KEY`, `DB_PASSWORD` and `ANTHROPIC_API_KEY` in `.env` for the default Claude setup.
 
 ```bash
 docker compose up --build
@@ -147,10 +212,11 @@ To use the Docker MySQL from a local shell, keep `DB_HOST=127.0.0.1` and `DB_POR
 | `ANTHROPIC_API_KEY` | Required: the active support agent (v2) reads it when the app starts |
 | `CLAUDE_MODEL_HAIKU`, `CLAUDE_MODEL_SONNET` | Claude model IDs, default `claude-haiku-5-5` and `claude-sonnet-5-5` |
 | `LANDING_CHAT_SUPPORT_API_KEY`, `LANDING_CHAT_MODELS`, `OPENROUTER_BASE_URL` | OpenRouter key, models and URL for the v1 agent |
+| `OPENAI_MODEL`, `OPENAI_API_KEY` | Set both to use OpenAI directly in v1. Leave `OPENAI_MODEL` empty for OpenRouter. |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional, only for `test_gemini.py` |
 | `VITE_API_URL` | API URL the frontend calls; defaults to the page's host on port 9000 |
 
-Get an Anthropic key from the [Claude Console](https://console.anthropic.com) under API keys. For v1, create a key at [openrouter.ai](https://openrouter.ai) under Keys; models ending in `:free` cost nothing. Never commit `.env`, and replace any key that has been exposed.
+Get an Anthropic key from the [Claude Console](https://console.anthropic.com) under API keys. For the OpenRouter option in v1, create a key at [OpenRouter](https://openrouter.ai). Never commit `.env`, and replace any key that has been exposed.
 
 The `test_claude.py`, `test_openrouter.py` and `test_gemini.py` scripts at the root check that a key and model answer.
 
@@ -201,7 +267,7 @@ support/           conversations, messages, agent logs
     agent_tools.py  tool schemas for the Claude agents
     execute_tool.py dispatches Claude tool calls
     tools.py       order, refund, and delivery lookups
-  legacy/          v1 OpenRouter agent and its logging helper
+  legacy/          v1 OpenRouter and OpenAI agents with support logging
 ai_employee/       settings, URLs, pagination
 frontend/
   src/pages/       Login, Signup, Home (overview), Orders, OrderDetail, AgentLogs
@@ -212,6 +278,13 @@ docker/            backend entrypoint: wait for MySQL, migrate, seed, run
 ```
 
 ## Development
+
+Run the support and API tests offline from the project root with the virtual environment active.
+These tests use a temporary database and mock provider responses.
+
+```bash
+DB_ENGINE=django.db.backends.sqlite3 DB_NAME=:memory: ANTHROPIC_API_KEY=offline-test python manage.py test support.tests ai_employee.tests
+```
 
 ```bash
 ruff check .                  # Python lint
