@@ -7,6 +7,8 @@ from support.utils.tools import (
 
 
 def execute_tool(tool_name, tool_input, *, user_id, run_manager=None, run_risk=None):
+    from support.utils.agent_v2 import risk_support_agent_v2
+
     """Dispatch a Claude tool call with the customer ID from the application."""
     print(f"EXECUTING TOOL ===== {tool_name} | input={tool_input}")
 
@@ -28,15 +30,15 @@ def execute_tool(tool_name, tool_input, *, user_id, run_manager=None, run_risk=N
         print("MANAGER DECISION =====", decision)
         return decision
 
-    if tool_name == "get_user_refund_risk":
-        return get_user_refund_risk(user_id)
-
     if tool_name == "escalate_to_risk":
         if run_risk is None:
             raise ValueError("This agent cannot escalate to the risk analyst.")
         print("CONSULTING RISK AGENT FOR USER =====", user_id)
-        verdict = run_risk(user_id)
+        verdict = risk_support_agent_v2(user_id)
         print("RISK AGENT VERDICT ======", verdict)
         return verdict
+
+    if tool_name == "get_user_refund_risk":
+        return get_user_refund_risk(user_id)
 
     raise ValueError(f"Unknown tool: {tool_name}")
