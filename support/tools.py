@@ -1,6 +1,10 @@
+from datetime import timedelta
+
 from django.utils import timezone
+from django.db.models import Count, Q
 
 from orders.models import Order, RefundRequest
+from orders.utils.choices import RefundStatus
 
 
 def get_order_details(order_id):
@@ -120,4 +124,42 @@ def check_delivery_status(tracking_number):
         "last_updated": order.updated_at.strftime("%Y-%m-%d %H:%M:%S"),
         "order_label": order_label,
         "product_names": product_names,
+    }
+
+
+def get_user_refund(user_id):
+    refund_reqs = RefundRequest.objects.filter(order__user_id=user_id)
+    counts = refund_reqs.aggregate(
+        total_refund_requests=Count("id"),
+        denied_refunds_count=Count("id", filter=Q(status=RefundStatus.REJECTED)),
+        approved_refunds_count=Count("id", filter=Q(status=RefundStatus.APPROVED)),
+        pending_refunds_count=Count("id", filter=Q(status=RefundStatus.PENDING)),
+    )
+
+    total_refunds = counts["total_refund_requests"]
+    if total_refunds == 0:
+        return {"total_refund_requests": 0, "refund_requests": []}
+
+    total_orders = Order.objects.filter(user_id=user_id).count()
+    cutoff = timezone.now() - timedelta(days=90)
+
+    orders_with_refunds = refund_reqs.values("order_id").distinct().count()
+    refund_order_rate_pct = (
+        round(orders_with_refunds / total_orders * 100, 2)
+        if total_orders else 0
+    )
+
+    return {
+        **counts,
+        "user_id": user_id,
+        "refund_requests": refund_reqs,
+        "recent_refunds": refund_reqs.filter(created_at__gte=cutoff),
+        "user_total_orders_count": total_orders,
+        "orders_with_refunds": orders_with_refunds,
+        "refund_order_ration": refund_order_rate_pct,
+        "refund_reasons": list(
+            refund_reqs.exclude(reason__isnull=True)
+            .exclude(reason="")
+            .values_list("reason", flat=True)
+        )
     }

@@ -1,4 +1,5 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin
 
 from orders.models import Category, Order, OrderItem, Product, RefundRequest
 
@@ -92,7 +93,7 @@ class OrderItemAdmin(admin.ModelAdmin):
 
 
 @admin.register(RefundRequest)
-class RefundRequestAdmin(admin.ModelAdmin):
+class RefundRequestAdmin(ModelAdmin):
     list_display = (
         "id",
         "order",
