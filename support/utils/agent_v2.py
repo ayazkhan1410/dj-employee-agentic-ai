@@ -145,7 +145,7 @@ def manager_support_agent_v2(case_summary, user_id):
             for block in response.content:
                 if block.type == "tool_use":
                     result = execute_tool(
-                        block.name, block.input, user_id=user_id, run_risk=risk_support_agent_v2
+                        block.name, block.input, user_id=user_id
                     )
 
                     tool_results.append({
@@ -189,11 +189,15 @@ def risk_support_agent_v2(user_id):
         for _ in range(MAX_AGENT_ROUNDS):
             response = client.messages.create(
                 model=config("CLAUDE_MODEL_HAIKU"),
-                max_tokens=1024,
+                max_tokens=2048,
                 system=RISK_SYSTEM_PROMPT,
                 tools=RISK_TOOLS,
                 messages=risk_agent_messages,
             )
+
+            if response.stop_reason == "max_tokens":
+                # A partial verdict is unsafe to pass to the manager.
+                return RISK_FALLBACK
 
             if response.stop_reason == "end_turn":
                 return "\n".join(

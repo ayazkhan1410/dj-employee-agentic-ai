@@ -233,8 +233,10 @@ GEMINI_API_KEY = config("GEMINI_API_KEY", default="")
 GEMINI_MODEL = config("GEMINI_MODEL", default="gemini-3.1-flash-lite")
 
 # -------------------------
-# OpenRouter chat support
+# Legacy chat uses OpenRouter unless an OpenAI model is selected.
 # -------------------------
+OPENAI_MODEL = config("OPENAI_MODEL", default="")
+OPENAI_API_KEY = config("OPENAI_API_KEY", default="")
 LANDING_CHAT_SUPPORT_API_KEY = config("LANDING_CHAT_SUPPORT_API_KEY", default="")
 LANDING_CHAT_MODELS = config(
     "LANDING_CHAT_MODELS",

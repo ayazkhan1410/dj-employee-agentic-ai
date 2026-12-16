@@ -6,9 +6,7 @@ from support.utils.tools import (
 )
 
 
-def execute_tool(tool_name, tool_input, *, user_id, run_manager=None, run_risk=None):
-    from support.utils.agent_v2 import risk_support_agent_v2
-
+def execute_tool(tool_name, tool_input, *, user_id, run_manager=None):
     """Dispatch a Claude tool call with the customer ID from the application."""
     print(f"EXECUTING TOOL ===== {tool_name} | input={tool_input}")
 
@@ -16,7 +14,7 @@ def execute_tool(tool_name, tool_input, *, user_id, run_manager=None, run_risk=N
         return get_order_details(tool_input["order_id"])
 
     if tool_name == "get_refund_history":
-        return get_refund_history(tool_input["user_id"])
+        return get_refund_history(user_id)
 
     if tool_name == "check_delivery_status":
         return check_delivery_status(tool_input["tracking_number"])
@@ -31,8 +29,8 @@ def execute_tool(tool_name, tool_input, *, user_id, run_manager=None, run_risk=N
         return decision
 
     if tool_name == "escalate_to_risk":
-        if run_risk is None:
-            raise ValueError("This agent cannot escalate to the risk analyst.")
+        from support.utils.agent_v2 import risk_support_agent_v2
+
         print("CONSULTING RISK AGENT FOR USER =====", user_id)
         verdict = risk_support_agent_v2(user_id)
         print("RISK AGENT VERDICT ======", verdict)

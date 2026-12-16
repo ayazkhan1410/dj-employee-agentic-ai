@@ -111,10 +111,10 @@ class AgentRunLog:
         )
 
     def api_key_missing(self) -> None:
-        self.append("ERROR", "OpenRouter API key is missing, so I stopped.")
+        self.append("ERROR", "The chat API key is missing, so I stopped.")
 
     def using_model(self, model_name: str) -> None:
-        self.append("MODEL", "Using OpenRouter model '%s'.", model_name)
+        self.append("MODEL", "Using chat model '%s'.", model_name)
 
     def user_message(self, message: str) -> None:
         self.append(

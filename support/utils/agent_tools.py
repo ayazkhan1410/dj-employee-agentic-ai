@@ -1,4 +1,4 @@
-# Tool schemas sent to Claude by each agent.
+# Shared tool definitions. The legacy agent converts them to Chat Completions format.
 SUPPORT_TOOLS = [
     {
         "name": "get_order_details",
@@ -99,9 +99,9 @@ RISK_TOOLS = [
     {
         "name": "get_user_refund_risk",
         "description": (
-            "Fetch this user's refund pattern: totals by status, order "
-            "count, share of orders with a refund, refunds in the last "
-            "90 days, and the reasons given. Use this to judge risk."
+            "Fetch refund requests by status, total orders, share of orders "
+            "with requests of any status, requests in the last 90 days, "
+            "and customer reasons. This does not report payouts."
         ),
         "input_schema": {
             "type": "object",
