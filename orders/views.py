@@ -1,11 +1,20 @@
 import logging
 
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiExample, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ai_employee.pagination import paginate_queryset
+from ai_employee.schema import DetailErrorSerializer
+from orders.schema import (
+    ORDER_LIST_PARAMETERS,
+    OrderDashboardSerializer,
+    OrderPageSerializer,
+    OrderSerializer,
+)
 from orders.serializers import OrderValidationSerializer
 from orders.utils.dashboard import build_user_dashboard
 from orders.utils.order_helpers import (
@@ -21,6 +30,12 @@ from orders.utils.order_helpers import (
 )
 
 logger = logging.getLogger(__name__)
+ORDER_VALIDATION_ERROR = OpenApiResponse(OpenApiTypes.OBJECT, "Validation errors keyed by field.")
+ORDER_EXAMPLE = OpenApiExample(
+    "Sample order",
+    value={"total_amount": "29.99", "status": "pending"},
+    request_only=True,
+)
 
 
 # -------------------------
@@ -29,6 +44,12 @@ logger = logging.getLogger(__name__)
 class DashboardAPIView(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(
+        tags=["Orders"],
+        summary="Get the order dashboard",
+        description="Get order totals, counts by status and carrier, and recent activity.",
+        responses={200: OrderDashboardSerializer, 401: DetailErrorSerializer},
+    )
     def get(self, request):
         logger.info("Dashboard requested user_id=%s", request.user.id)
         data = build_user_dashboard(request.user)
@@ -44,6 +65,15 @@ class OrderListCreateAPIView(APIView):
     # -------------------------
     # Fetching Order data
     # -------------------------
+    @extend_schema(
+        tags=["Orders"],
+        operation_id="orders_list",
+        summary="List orders",
+        description="Browse your orders with pagination, search, filters, and sorting.",
+        parameters=ORDER_LIST_PARAMETERS,
+        responses={200: OrderPageSerializer, 400: DetailErrorSerializer,
+                   401: DetailErrorSerializer, 404: DetailErrorSerializer},
+    )
     def get(self, request):
         logger.info(
             "Listing orders user_id=%s query=%s",
@@ -73,6 +103,15 @@ class OrderListCreateAPIView(APIView):
     # -------------------------
     # Creating Order data
     # -------------------------
+    @extend_schema(
+        tags=["Orders"],
+        summary="Create an order",
+        description="Create an order for your account. Line items use existing product IDs.",
+        request=OrderValidationSerializer,
+        examples=[ORDER_EXAMPLE],
+        responses={201: OrderSerializer, 400: ORDER_VALIDATION_ERROR,
+                   401: DetailErrorSerializer, 404: DetailErrorSerializer},
+    )
     def post(self, request):
         logger.info(
             "Creating order user_id=%s payload=%s",
@@ -101,6 +140,12 @@ class OrderDetailAPIView(APIView):
     # -------------------------
     # Fetching single Order
     # -------------------------
+    @extend_schema(
+        tags=["Orders"],
+        summary="Get an order",
+        description="Get one of your orders, including its line items.",
+        responses={200: OrderSerializer, 401: DetailErrorSerializer, 404: DetailErrorSerializer},
+    )
     def get(self, request, pk):
         logger.info("Retrieve order id=%s user_id=%s", pk, request.user.id)
 
@@ -110,6 +155,19 @@ class OrderDetailAPIView(APIView):
     # -------------------------
     # Updating Order data
     # -------------------------
+    @extend_schema(
+        tags=["Orders"],
+        summary="Replace order details",
+        description=(
+            "Send the full order details, including `total_amount`. Omitted carrier, tracking, "
+            "address, and phone fields are cleared. Omitted status becomes `pending`. "
+            "Sending `items` replaces the line items. Omitting it keeps the existing items."
+        ),
+        request=OrderValidationSerializer,
+        examples=[ORDER_EXAMPLE],
+        responses={200: OrderSerializer, 400: ORDER_VALIDATION_ERROR,
+                   401: DetailErrorSerializer, 404: DetailErrorSerializer},
+    )
     def put(self, request, pk):
         logger.info(
             "Update order id=%s user_id=%s payload=%s",
@@ -131,6 +189,18 @@ class OrderDetailAPIView(APIView):
 
         return Response(order_to_dict(order))
 
+    @extend_schema(
+        tags=["Orders"],
+        summary="Update specific order fields",
+        description=(
+            "Send only the fields to change. If you send `items`, provide the complete "
+            "replacement list, or send `[]` to remove all line items."
+        ),
+        request=OrderValidationSerializer,
+        examples=[OpenApiExample("Update status", value={"status": "shipped"}, request_only=True)],
+        responses={200: OrderSerializer, 400: ORDER_VALIDATION_ERROR,
+                   401: DetailErrorSerializer, 404: DetailErrorSerializer},
+    )
     def patch(self, request, pk):
         logger.info(
             "Partial update order id=%s user_id=%s payload=%s",
@@ -155,6 +225,12 @@ class OrderDetailAPIView(APIView):
     # -------------------------
     # Deleting Order data
     # -------------------------
+    @extend_schema(
+        tags=["Orders"],
+        summary="Delete an order",
+        description="Permanently delete one of your orders and its related records.",
+        responses={204: None, 401: DetailErrorSerializer, 404: DetailErrorSerializer},
+    )
     def delete(self, request, pk):
         logger.info("Delete order id=%s user_id=%s", pk, request.user.id)
 

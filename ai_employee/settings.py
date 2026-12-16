@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "rest_framework_simplejwt",
+    "drf_spectacular",
     "accounts",
     "orders",
     "support",
@@ -63,8 +64,19 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_PAGINATION_CLASS": "ai_employee.pagination.StandardResultsSetPagination",
     "PAGE_SIZE": config("PAGE_SIZE", default=5, cast=int),
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Brightcart API",
+    "DESCRIPTION": (
+        "Manage orders, review dashboard data, and chat with support about an order. "
+        "To try an authenticated endpoint, run **Sign in and get JWTs**, then open "
+        "**Authorize** and paste the `access` token. Choose **Try it out** on an endpoint "
+        "to send a real request. Use a test account for requests that change data."
+    ),
+    "COMPONENT_SPLIT_REQUEST": True,
+}
 
 # -------------------------
 # JWT Auth

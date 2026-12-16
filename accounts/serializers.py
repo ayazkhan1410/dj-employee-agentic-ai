@@ -73,5 +73,19 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ("id", "name", "email")
 
-    def get_name(self, obj):
+    def get_name(self, obj) -> str:
         return obj.get_full_name() or obj.username
+
+
+class SignupResponseSerializer(serializers.Serializer):
+    message = serializers.CharField()
+    user = UserSerializer()
+
+
+class AccessTokenSerializer(serializers.Serializer):
+    access = serializers.CharField(help_text="JWT access token for the Authorization header.")
+
+
+class LoginResponseSerializer(AccessTokenSerializer):
+    refresh = serializers.CharField(help_text="Refresh token for POST /api/token/refresh/.")
+    user = UserSerializer()

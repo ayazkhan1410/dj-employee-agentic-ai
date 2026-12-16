@@ -156,7 +156,18 @@ The `test_claude.py`, `test_openrouter.py` and `test_gemini.py` scripts at the r
 
 ## API
 
-All endpoints except sign-up, sign-in and token refresh need `Authorization: Bearer <access token>`.
+Open [Swagger UI](http://localhost:9000/api/docs/) to browse and try the API.
+The [OpenAPI schema](http://localhost:9000/api/schema/) is available for API clients.
+
+1. Open **Authentication → Sign in and get JWTs**, select **Try it out**, and send your local
+   account's email and password.
+2. Copy the `access` token from the response. Select **Authorize** and paste the token without the
+   `Bearer` prefix. Swagger adds that prefix to the request header.
+3. Open an order or support operation, select **Try it out**, fill in the fields, and select
+   **Execute**. Write requests change the connected database. Use a test account and test orders.
+
+The application endpoints below require `Authorization: Bearer <access token>` except for sign-up,
+sign-in, and token refresh.
 
 | Method | Path | What it does |
 |---|---|---|
