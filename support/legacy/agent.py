@@ -7,24 +7,23 @@ from pathlib import Path
 import requests
 from django.conf import settings
 
-from support.agent_logs import AgentRunLog
+from support.legacy.agent_logs import AgentRunLog
 from support.models import Conversation, Message
-from support.tools import (
+from support.utils.tools import (
     check_delivery_status,
     get_order_details,
     get_refund_history,
 )
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("support.agent")
+PROMPT_DIR = Path(__file__).resolve().parents[1] / "prompts"
 
-# Support System Prompt (edit support/system_prompt.md)
 SUPPORT_SYSTEM_PROMPT = (
-    Path(__file__).with_name("system_prompt.md").read_text(encoding="utf-8")
+    (PROMPT_DIR / "system_prompt.md").read_text(encoding="utf-8")
 )
 
-# Manager System Prompt (edit support/manager_prompt.md)
 MANAGER_SYSTEM_PROMPT = (
-    Path(__file__).with_name("manager_prompt.md").read_text(encoding="utf-8")
+    (PROMPT_DIR / "manager_prompt.md").read_text(encoding="utf-8")
 )
 
 # OpenRouter / OpenAI-style tools (simple dicts)

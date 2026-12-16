@@ -11,7 +11,6 @@ from orders.models import Order
 from orders.utils.choices import Role
 
 # from support.agent import support_agent_tool
-from support.agent_v2 import support_agent_v2
 from support.dashboard import build_agent_logs_dashboard
 from support.models import Conversation, Message
 from support.schema import (
@@ -21,6 +20,7 @@ from support.schema import (
     ConversationHistorySerializer,
     OrderChatReplySerializer,
 )
+from support.utils.agent_v2 import support_agent_v2
 
 
 class AgentLogsDashboardAPIView(APIView):

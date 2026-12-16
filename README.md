@@ -34,7 +34,7 @@ From the running app with the built-in demo data (`seed_demo`).
 
 - Agent logs dashboard: totals per event type, activity over the last 7 days, event mix, tools used, busiest conversations and a step-by-step feed
 - Click a number, a day, an event type or a conversation to filter the feed; live refresh every 12 seconds, which can be paused
-- Agent behaviour lives in plain Markdown: `support/system_prompt.md` and `support/manager_prompt.md`
+- Agent behaviour lives in Markdown in `support/prompts/`
 - Django admin for users, products, orders, refunds, conversations and agent logs
 
 **Interface**
@@ -53,14 +53,14 @@ The chat on an order calls `POST /api/support/chat/<order_id>/`. The view checks
 
 There are two agent implementations in `support/`:
 
-| | `agent_v2.py` (active) | `agent.py` (v1, kept for reference) |
+| | `utils/agent_v2.py` (active) | `legacy/agent.py` (v1, kept for reference) |
 |---|---|---|
 | Model | Claude Haiku through the Anthropic SDK | Any OpenAI-compatible model through OpenRouter |
-| Tools | Schemas and `execute_tool` for `get_order_details`, `get_refund_history`, `check_delivery_status` are written; they are not yet passed to the model call | `get_order_details`, `check_delivery_status`, `get_refund_history`, `escalate_to_manager`, up to 5 tool rounds per reply |
-| Refunds | Answered from the system prompt | Handed to a manager agent that reviews refund history and returns a decision with a reason |
+| Tools | Each agent receives its own tool definitions from `utils/agent_tools.py`. Calls run through `utils/execute_tool.py`. | `get_order_details`, `check_delivery_status`, `get_refund_history`, `escalate_to_manager`, up to 5 tool rounds per reply |
+| Refunds | The support agent can escalate to the manager, who can ask the risk agent to review refund patterns. | Handed to a manager agent that reviews refund history and returns a decision with a reason |
 | Agent logs | Not written yet | Every step written to `AgentLog`, which feeds the dashboard |
 
-v2 is work in progress. Until it writes `AgentLog` rows, the agent logs dashboard only shows conversations handled by v1. To switch back to v1, swap the commented lines in `ChatSupportOrderDetailAPIView.post` in `support/views.py`.
+v2 is work in progress. The agent logs dashboard shows events written by v1. To switch back to v1, import `support_agent_tool` from `support.legacy.agent` and call it in `ChatSupportOrderDetailAPIView.post` in `support/views.py`.
 
 ## Tech stack
 
@@ -191,10 +191,17 @@ orders/            products, orders, order items, refund requests, dashboard API
   utils/           status and carrier choices, dashboard builder, order helpers
   management/      seed_demo command
 support/           conversations, messages, agent logs
-  agent_v2.py      active Claude agent
-  agent.py         v1 OpenRouter agent with tools and manager escalation
-  tools.py         order, refund and delivery lookups the agents call
-  *_prompt.md      system prompts for the support and manager agents
+  views.py         support chat and agent-log endpoints
+  urls.py          support routes
+  dashboard/       agent-log dashboard data
+  schema/          OpenAPI schemas for support endpoints
+  prompts/         support, manager, and risk system prompts
+  utils/           agent runners, tool schemas, dispatch, and lookups
+    agent_v2.py    active Claude agents
+    agent_tools.py  tool schemas for the Claude agents
+    execute_tool.py dispatches Claude tool calls
+    tools.py       order, refund, and delivery lookups
+  legacy/          v1 OpenRouter agent and its logging helper
 ai_employee/       settings, URLs, pagination
 frontend/
   src/pages/       Login, Signup, Home (overview), Orders, OrderDetail, AgentLogs

@@ -8,4 +8,4 @@ exclude =
     **/migrations/**
 per-file-ignores =
     # IDE Flake8 can false-flag Django app imports as E402
-    support/agent.py: E402
+    support/legacy/agent.py: E402

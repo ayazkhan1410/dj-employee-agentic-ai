@@ -1,7 +1,7 @@
 from datetime import timedelta
 
-from django.utils import timezone
 from django.db.models import Count, Q
+from django.utils import timezone
 
 from orders.models import Order, RefundRequest
 from orders.utils.choices import RefundStatus
@@ -127,7 +127,7 @@ def check_delivery_status(tracking_number):
     }
 
 
-def get_user_refund(user_id):
+def get_user_refund_risk(user_id):
     refund_reqs = RefundRequest.objects.filter(order__user_id=user_id)
     counts = refund_reqs.aggregate(
         total_refund_requests=Count("id"),
