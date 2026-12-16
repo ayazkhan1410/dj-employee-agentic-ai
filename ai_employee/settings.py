@@ -21,7 +21,7 @@ ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="127.0.0.1,localhost", cast=Csv(
 # Installed Apps
 # -------------------------
 INSTALLED_APPS = [
-    "unfold",
+    "baton",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "accounts",
     "orders",
     "support",
+    "baton.autodiscover",
 ]
 
 
