@@ -1,119 +1,88 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { getAgentLogsDashboard } from '../api'
 import {
-  ActivityBars,
-  AgentLogFeed,
-  AgentStatCards,
-  ConversationBars,
-  EventMix,
-  ToolBars,
+  ActivityBars, AgentLogFeed, AgentStatCards, ConversationBars, EventMix, ToolBars,
 } from '../components/AgentLogCharts'
+import { AgentBreakdown, Metrics, UsageTrend } from '../components/UsageCharts'
+import ConversationList from '../components/ConversationList'
 import AppLayout from '../components/AppLayout'
-import useSession from '../hooks/useSession'
 import { Loading } from '../components/DeliveryArt'
-
-const REFRESH_MS = 12000
+import useActivity from '../hooks/useActivity'
+import useSession from '../hooks/useSession'
 
 export default function AgentLogs() {
   const { user, logout } = useSession()
-  const [dashboard, setDashboard] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [eventType, setEventType] = useState(null)
-  const [date, setDate] = useState(null)
-  const [conversationId, setConversationId] = useState(null)
-  const [autoRefresh, setAutoRefresh] = useState(true)
-
-  const loadDashboard = useCallback(() => {
-    if (!user) return Promise.resolve()
-    setLoading(true)
-    return getAgentLogsDashboard({
-      event_type: eventType || undefined,
-      date: date || undefined,
-      conversation_id: conversationId || undefined,
-    })
-      .then((data) => {
-        setDashboard(data)
-        setError('')
-      })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false))
-  }, [user, eventType, date, conversationId])
-
-  useEffect(() => {
-    loadDashboard()
-  }, [loadDashboard])
-
-  useEffect(() => {
-    if (!user || !autoRefresh) return undefined
-    const timer = window.setInterval(loadDashboard, REFRESH_MS)
-    return () => window.clearInterval(timer)
-  }, [user, autoRefresh, loadDashboard])
-
   if (!user) return null
+  return <AppLayout user={user} onLogout={logout}><Dashboard /></AppLayout>
+}
 
-  const hasFilters = Boolean(eventType || date || conversationId)
+function Dashboard() {
+  const [feed, setFeed] = useState(false)
+  const [filters, setFilters] = useState({})
+  const [refresh, setRefresh] = useState(0)
+  const [live, setLive] = useState(false)
+  const { data, error } = useActivity(getAgentLogsDashboard, filters, refresh, live)
+  const { charts, summary } = data || {}
+  const hasFilters = Object.values(filters).some(Boolean)
+  const filter = key => value => setFilters({ ...filters, [key]: value })
 
   return (
-    <AppLayout user={user} onLogout={logout}>
+    <div className="activity">
       <div className="page-head">
         <div>
-          <h1 className="display">What the support agent did</h1>
-          <p className="lede">Every request, step by step: the message, the tools it called, what came back and the reply.</p>
+          <h1 className="display">Agent logs</h1>
+          <p className="lede">Follow support conversations, tool calls and recorded token usage.</p>
         </div>
         <div className="toolbar">
-          <button type="button" className="btn quiet small" aria-pressed={autoRefresh} onClick={() => setAutoRefresh((v) => !v)}>
-            <span className={`live-dot ${autoRefresh ? 'on' : 'off'}`} aria-hidden="true" />
-            {autoRefresh ? 'Live' : 'Paused'}
-          </button>
-          <button type="button" className="btn quiet small" onClick={loadDashboard} disabled={loading}>
-            Refresh
-          </button>
-          {hasFilters ? (
-            <button
-              type="button"
-              className="btn quiet small"
-              onClick={() => {
-                setEventType(null)
-                setDate(null)
-                setConversationId(null)
-              }}
-            >
-              Clear filters
-            </button>
-          ) : null}
+          {feed && <button className="btn quiet small" aria-pressed={live} onClick={() => setLive(!live)}>
+            <span className={`live-dot ${live ? 'on' : 'off'}`} aria-hidden="true" />
+            {live ? 'Live' : 'Paused'}
+          </button>}
+          <button className="btn quiet small" onClick={() => setRefresh(refresh + 1)}>Refresh</button>
         </div>
       </div>
-
-      {error ? <p className="error">{error}</p> : null}
-      {loading && !dashboard ? <Loading>Loading agent activity…</Loading> : null}
-
-      {dashboard ? (
-        <>
-          <AgentStatCards summary={dashboard.summary} activeEvent={eventType} onSelectEvent={setEventType} />
-
-          <div className="logs-grid">
-            <ActivityBars data={dashboard.charts.volume} activeDate={date} onSelectDate={setDate} />
-            <div className="side">
-              <EventMix data={dashboard.charts.events} activeEvent={eventType} onSelectEvent={setEventType} />
-            </div>
+      <div className="activity-tabs">
+        <button aria-pressed={!feed} onClick={() => { setFeed(false); setLive(false); setFilters({}) }}>Conversations</button>
+        <button aria-pressed={feed} onClick={() => setFeed(true)}>Activity feed</button>
+        {hasFilters && <button onClick={() => setFilters({})}>Clear filters</button>}
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      {!error && !data && <Loading>Loading agent activity…</Loading>}
+      {!feed && <>
+        {data && <>
+          <Metrics items={[
+            ['Total tokens', summary.total_api_calls ? summary.total_tokens : null],
+            ['Input tokens', summary.total_api_calls ? summary.total_input_tokens : null],
+            ['Output tokens', summary.total_api_calls ? summary.total_output_tokens : null],
+            ['Recorded API calls', summary.total_api_calls || null],
+            ['Tool calls', summary.tool_call_count],
+          ]} />
+          <div className="usage-grid">
+            <UsageTrend days={charts.token_usage} />
+            <AgentBreakdown usage={charts.agent_usage} total={summary.total_tokens} />
           </div>
-
-          <div className="logs-grid">
-            <div className="main-chart">
-              <AgentLogFeed logs={dashboard.recent_logs} filtered={hasFilters} />
-            </div>
-            <div className="side">
-              <ToolBars data={dashboard.charts.tools} />
-              <ConversationBars
-                data={dashboard.charts.conversations}
-                activeConversation={conversationId}
-                onSelectConversation={setConversationId}
-              />
-            </div>
+        </>}
+        <ConversationList refresh={refresh} />
+      </>}
+      {feed && data && <>
+        <AgentStatCards summary={summary} activeEvent={filters.event_type} onSelectEvent={filter('event_type')} />
+        <div className="logs-grid">
+          <ActivityBars data={charts.volume} activeDate={filters.date} onSelectDate={filter('date')} />
+          <div className="side">
+            <EventMix data={charts.events} activeEvent={filters.event_type} onSelectEvent={filter('event_type')} />
           </div>
-        </>
-      ) : null}
-    </AppLayout>
+        </div>
+        <div className="logs-grid">
+          <div className="main-chart">
+            <AgentLogFeed logs={data.recent_logs} filtered={hasFilters} />
+          </div>
+          <div className="side">
+            <ToolBars data={charts.tools} />
+            <ConversationBars data={charts.conversations} activeConversation={filters.conversation_id}
+              onSelectConversation={filter('conversation_id')} />
+          </div>
+        </div>
+      </>}
+    </div>
   )
 }

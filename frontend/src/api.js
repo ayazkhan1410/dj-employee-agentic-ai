@@ -39,6 +39,7 @@ async function refreshAccessToken() {
 
 function extractError(data) {
   if (!data) return 'Something went wrong'
+  if (typeof data.message === 'string') return data.message
   if (typeof data.detail === 'string') return data.detail
   if (Array.isArray(data.detail)) return data.detail.join(' ')
   return (
@@ -155,8 +156,16 @@ export function deleteOrder(id) {
   })
 }
 
-export function getAgentLogsDashboard(params = {}) {
-  return request(`/api/support/agent-logs/${toQuery(params)}`)
+export function getAgentLogsDashboard(params, signal) {
+  return request(`/api/support/agent-logs/${toQuery(params)}`, { signal })
+}
+
+export function getConversations(params, signal) {
+  return request(`/api/support/conversations/${toQuery(params)}`, { signal })
+}
+
+export function getConversation({ id, ...params }, signal) {
+  return request(`/api/support/conversations/${encodeURIComponent(id)}/${toQuery(params)}`, { signal })
 }
 
 export function getChatSupport() {

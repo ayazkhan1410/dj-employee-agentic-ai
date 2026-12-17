@@ -121,11 +121,20 @@ to the order chat endpoint. Each live chat can make several billable model calls
 | [Database lookups](support/utils/tools.py) | The risk profile counts requests by status and within 90 days. The percentage counts distinct orders with any request, including rejected and pending requests. |
 | [Support](support/prompts/system_prompt.md), [Manager](support/prompts/manager_prompt.md) and [Risk](support/prompts/risk_prompt.md) | The prompts define the customer-facing reply, refund policy and risk criteria. Restart the backend after editing them. |
 
-The active Claude implementation prints tool calls to the backend console. The agent logs
-dashboard reads `AgentLog` entries from the [legacy implementation](support/legacy/agent.py),
-which supports OpenRouter and direct OpenAI Chat Completions. To try that implementation,
-call `support_agent_tool` from `support.legacy.agent` in `ChatSupportOrderDetailAPIView.post`
-in place of `support_agent_v2`.
+### Inspect a conversation
+
+Open [Agent logs](http://localhost:3000/agent-logs) and select a conversation to see
+the event timeline, customer messages and token usage by Support, Manager and Risk.
+The **Activity feed** tab shows the latest 40 matching events. Click **Paused** to
+enable 12-second refresh while the tab is visible. Reading logs never calls Claude.
+
+The Claude agents save one `token_usage` event per recorded API response, including
+intermediate tool rounds. A dash means no usage was recorded. Older conversations
+may have messages and tool events without token counts. The counts are not billing estimates.
+
+Customers see their own conversations and event metadata. Raw log text requires
+staff status and `support.view_agentlog`. Staff also need `support.view_conversation`
+and `support.view_message` to browse other customers' conversations.
 
 ## Tech stack
 
@@ -270,6 +279,14 @@ sign-in, and token refresh.
 | `GET` `PUT` `PATCH` `DELETE` | `/api/orders/<id>/` | Read, update or delete one order |
 | `GET` `POST` | `/api/support/chat/<order_id>/` | Conversation history for an order, or send a message and get the agent's reply |
 | `GET` | `/api/support/agent-logs/` | Agent activity dashboard (`event_type`, `date`, `conversation_id` filters) |
+| `GET` | `/api/support/conversations/` | Filter by title (`search`), `order_id`, `date_from` and `date_to`. Sort by `created_at`, `last_message_at`, `order_id` or `total_tokens`. |
+| `GET` | `/api/support/conversations/<id>/` | Messages, log timeline and usage. Filter logs by `agent` or `event_type`. Sort both lists by `created_at` or `-created_at`. |
+
+Use `ordering=-total_tokens` for highest usage first. Creation dates are inclusive
+in the server's local time zone. Use `page` on the list or independent `message_page`
+and `log_page` on detail. Pages start at 1 and `page_size` defaults to 10 (maximum 50).
+Conversation totals include every page, even when filtering the timeline.
+
 
 `/api/support/chat/` without an order ID is a placeholder that returns a fixed message.
 
@@ -319,7 +336,10 @@ orders/            products, orders, order items, refund requests, dashboard API
 support/           conversations, messages, agent logs
   views.py         support chat and agent-log endpoints
   urls.py          support routes
-  dashboard/       agent-log dashboard data
+  serializers.py   chat messages, filters and pagination validation
+  dashboard/
+    queries.py     conversation access, log retrieval and token aggregation
+    activity.py    date ranges, chart data and response formatting
   schema/          OpenAPI schemas for support endpoints
   prompts/         support, manager, and risk system prompts
   utils/           agent runners, tool schemas, dispatch, and lookups

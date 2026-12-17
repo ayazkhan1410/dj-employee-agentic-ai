@@ -15,6 +15,11 @@ class Conversation(TimeStampedModel):
         null=True, blank=True
     )
 
+    class Meta:
+        indexes = (
+            models.Index(fields=["user", "created_at", "id"], name="chat_owner_time_idx"),
+        )
+
     def __str__(self):
         return self.title or f"Conversation #{self.pk}"
 
@@ -26,6 +31,11 @@ class Message(TimeStampedModel):
     role = models.CharField(max_length=255, choices=Role.choices)
     content = models.TextField()
 
+    class Meta:
+        indexes = (
+            models.Index(fields=["conversation", "created_at", "id"], name="msg_owner_time_idx"),
+        )
+
     def __str__(self):
         return f"{self.get_role_display().title()} message #{self.pk}"
 
@@ -35,10 +45,17 @@ class AgentLog(TimeStampedModel):
         Conversation, on_delete=models.CASCADE, related_name="agent_logs",
         null=True, blank=True
     )
+    agent_name = models.CharField(max_length=16, blank=True)
+    tool_name = models.CharField(max_length=128, blank=True)
     event_type = models.CharField(max_length=255, choices=Event.choices)
     content = models.TextField(null=True, blank=True)
     input_tokens = models.PositiveIntegerField(default=0)
     output_tokens = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        indexes = (
+            models.Index(fields=["conversation", "created_at", "id"], name="log_owner_time_idx"),
+        )
 
     def __str__(self):
         return f"{self.get_event_type_display()} #{self.pk}"

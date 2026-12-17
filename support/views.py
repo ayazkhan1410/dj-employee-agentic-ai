@@ -1,26 +1,40 @@
+import logging
+import traceback
+
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiExample, extend_schema
 from rest_framework import status
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from ai_employee.pagination import StandardResultsSetPagination
 from ai_employee.schema import DetailErrorSerializer
 from orders.models import Order
 from orders.utils.choices import Role
-
-# from support.agent import support_agent_tool
-from support.dashboard import build_agent_logs_dashboard
+from support.dashboard.activity import first_error
+from support.dashboard.queries import (
+    conversation_detail,
+    conversation_summaries,
+    filtered_conversations,
+    get_dashboard,
+    visible_conversations,
+)
 from support.models import Conversation, Message
 from support.schema import (
-    AGENT_LOG_PARAMETERS,
     AgentLogsDashboardSerializer,
     ChatMessageSerializer,
+    ConversationDetailSerializer,
     ConversationHistorySerializer,
+    ConversationPageSerializer,
     OrderChatReplySerializer,
 )
+from support.serializers import ConversationFilters, DashboardFilters, DetailFilters
 from support.utils.agent_v2 import support_agent_v2
+
+logger = logging.getLogger(__name__)
 
 
 class AgentLogsDashboardAPIView(APIView):
@@ -28,17 +42,168 @@ class AgentLogsDashboardAPIView(APIView):
 
     @extend_schema(
         tags=["Support"],
-        summary="Get the agent activity dashboard",
-        description="Get activity counts, charts, and up to 40 recent events from your chats.",
-        parameters=AGENT_LOG_PARAMETERS,
-        responses={200: AgentLogsDashboardSerializer, 401: DetailErrorSerializer},
+        summary="Get agent activity and recorded token usage",
+        description="Latest 40 matching events. Charts cover all visible conversations.",
+        parameters=[DashboardFilters],
+        responses={200: AgentLogsDashboardSerializer, 400: dict, 401: DetailErrorSerializer},
     )
     def get(self, request):
-        data = build_agent_logs_dashboard(
-            request.user,
-            request.query_params,
-        )
-        return Response(data)
+        """
+        Return the activity dashboard for the conversations the user can see.
+        """
+        try:
+            # ========================
+            # Validate filters
+            # ========================
+            filters = DashboardFilters(data=request.query_params)
+            if not filters.is_valid():
+                return Response(
+                    {"message": first_error(filters.errors)},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # ========================
+            # Build dashboard
+            # ========================
+            dashboard = get_dashboard(request.user, filters.validated_data)
+
+            return Response(dashboard, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            traceback.print_exc()
+            logger.error("ERROR WHILE RETRIEVING AGENT LOGS DASHBOARD ==== %s", str(e))
+            return Response(
+                {"message": "Something went wrong while retrieving agent activity."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class ConversationListAPIView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        operation_id="support_conversations_list",
+        tags=["Support"],
+        summary="Search conversations and compare recorded usage",
+        description="Search titles or filter by order and inclusive local creation dates.",
+        parameters=[ConversationFilters],
+        responses={
+            200: ConversationPageSerializer,
+            400: dict,
+            401: DetailErrorSerializer,
+            404: DetailErrorSerializer,
+        },
+    )
+    def get(self, request):
+        """
+        Return a paginated list of conversations with message, log and token totals.
+        """
+        try:
+            # ========================
+            # Validate filters
+            # ========================
+            filters = ConversationFilters(data=request.query_params)
+            if not filters.is_valid():
+                return Response(
+                    {"message": first_error(filters.errors)},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            params = filters.validated_data
+
+            # ========================
+            # Base queryset, search and sorting
+            # ========================
+            conversations = filtered_conversations(request.user, params)
+
+            # ========================
+            # Pagination
+            # ========================
+            paginator = StandardResultsSetPagination()
+            paginator.page_size = params["page_size"]
+            try:
+                page = paginator.paginate_queryset(conversations, request)
+            except NotFound:
+                return Response(
+                    {"message": "Page out of range."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            # ========================
+            # Message, log and token totals for this page
+            # ========================
+            summaries = conversation_summaries(page)
+
+            return paginator.get_paginated_response(summaries)
+
+        except Exception as e:
+            traceback.print_exc()
+            logger.error("ERROR WHILE RETRIEVING CONVERSATIONS ==== %s", str(e))
+            return Response(
+                {"message": "Something went wrong while retrieving conversations."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class ConversationDetailAPIView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        tags=["Support"],
+        summary="Read a conversation timeline, messages and token breakdown",
+        description="Agent and event filters apply to logs. Totals include all events.",
+        parameters=[DetailFilters],
+        responses={
+            200: ConversationDetailSerializer,
+            400: dict,
+            401: DetailErrorSerializer,
+            404: DetailErrorSerializer,
+        },
+    )
+    def get(self, request, conversation_id):
+        """
+        Return one conversation with its messages, agent logs and token breakdown.
+        """
+        try:
+            # ========================
+            # Find the conversation
+            # ========================
+            conversation = visible_conversations(request.user).filter(pk=conversation_id).first()
+            if conversation is None:
+                return Response(
+                    {"message": "Conversation not found."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            # ========================
+            # Validate filters
+            # ========================
+            filters = DetailFilters(data=request.query_params)
+            if not filters.is_valid():
+                return Response(
+                    {"message": first_error(filters.errors)},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # ========================
+            # Build timeline, messages and token breakdown
+            # ========================
+            try:
+                detail = conversation_detail(conversation, request.user, filters)
+            except ValidationError as e:
+                return Response(
+                    {"message": first_error(e.detail)},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            return Response(detail, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            traceback.print_exc()
+            logger.error("ERROR WHILE RETRIEVING CONVERSATION DETAIL ==== %s", str(e))
+            return Response(
+                {"message": "Something went wrong while retrieving the conversation."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
 
 class ChatSupportAPIView(APIView):
@@ -64,8 +229,8 @@ class ChatSupportAPIView(APIView):
                    401: DetailErrorSerializer},
     )
     def post(self, request):
-        user_message = request.data.get("message")
-        if not user_message:
+        serializer = ChatMessageSerializer(data=request.data)
+        if not serializer.is_valid():
             return Response({
                 "message": "Message is required"
             }, status=status.HTTP_400_BAD_REQUEST)
@@ -138,12 +303,13 @@ class ChatSupportOrderDetailAPIView(APIView):
                    401: DetailErrorSerializer, 404: DetailErrorSerializer},
     )
     def post(self, request, order_id):
-        user_message = request.data.get("message")
-        if not user_message:
+        serializer = ChatMessageSerializer(data=request.data)
+        if not serializer.is_valid():
             return Response({
                 "message": "Message is required"
             }, status=status.HTTP_400_BAD_REQUEST)
 
+        user_message = serializer.validated_data["message"]
         with transaction.atomic():
             order = get_object_or_404(
                 Order.objects.select_for_update(),

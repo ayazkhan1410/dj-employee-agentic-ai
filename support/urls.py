@@ -4,9 +4,14 @@ from support.views import (
     AgentLogsDashboardAPIView,
     ChatSupportAPIView,
     ChatSupportOrderDetailAPIView,
+    ConversationDetailAPIView,
+    ConversationListAPIView,
 )
 
 urlpatterns = [
+    path("conversations/", ConversationListAPIView.as_view(), name="support-conversations"),
+    path("conversations/<int:conversation_id>/", ConversationDetailAPIView.as_view(),
+         name="support-conversation-detail"),
     path(
         "agent-logs/",
         AgentLogsDashboardAPIView.as_view(),

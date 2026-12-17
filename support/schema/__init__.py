@@ -1,5 +1,4 @@
 from support.schema.openapi import (
-    AGENT_LOG_PARAMETERS,
     AgentLogChartsSerializer,
     AgentLogFiltersSerializer,
     AgentLogsDashboardSerializer,
@@ -7,13 +6,14 @@ from support.schema.openapi import (
     AgentLogSummarySerializer,
     ChatMessageSerializer,
     ConversationCountSerializer,
+    ConversationDetailSerializer,
     ConversationHistorySerializer,
     ConversationMessageSerializer,
+    ConversationPageSerializer,
     OrderChatReplySerializer,
 )
 
 __all__ = [
-    "AGENT_LOG_PARAMETERS",
     "AgentLogChartsSerializer",
     "AgentLogFiltersSerializer",
     "AgentLogSerializer",
@@ -21,7 +21,9 @@ __all__ = [
     "AgentLogsDashboardSerializer",
     "ChatMessageSerializer",
     "ConversationCountSerializer",
+    "ConversationDetailSerializer",
     "ConversationHistorySerializer",
     "ConversationMessageSerializer",
+    "ConversationPageSerializer",
     "OrderChatReplySerializer",
 ]

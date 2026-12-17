@@ -63,6 +63,11 @@ class RiskAgentTests(TestCase):
         )
         other_logs = self.conversation.agent_logs.exclude(event_type=Event.TOKEN_USAGE)
         self.assertEqual(other_logs.filter(input_tokens=0, output_tokens=0).count(), 5)
+        calls = other_logs.filter(event_type=Event.TOOL_CALL).order_by("id")
+        self.assertEqual(
+            list(calls.values_list("agent_name", "tool_name")),
+            [("support", "get_refund_history"), ("support", "escalate_to_manager")],
+        )
 
     def test_manager_calls_risk_directly_with_authenticated_user(self):
         call = SimpleNamespace(

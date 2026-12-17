@@ -1,13 +1,8 @@
-from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter
 from rest_framework import serializers
 
 from ai_employee.schema import ChartCountSerializer, DailyCountSerializer
 from orders.utils.choices import Event, Role
-
-
-class ChatMessageSerializer(serializers.Serializer):
-    message = serializers.CharField()
+from support.serializers import ChatMessageSerializer
 
 
 class ConversationMessageSerializer(serializers.Serializer):
@@ -28,7 +23,61 @@ class OrderChatReplySerializer(ChatMessageSerializer):
     order_id = serializers.IntegerField()
 
 
-class AgentLogSerializer(serializers.Serializer):
+class TokensSerializer(serializers.Serializer):
+    input_tokens = serializers.IntegerField()
+    output_tokens = serializers.IntegerField()
+
+
+class DailyUsageSerializer(TokensSerializer):
+    date = serializers.DateField()
+
+
+class AgentUsageSerializer(TokensSerializer):
+    agent = serializers.CharField()
+    api_calls = serializers.IntegerField()
+    total_tokens = serializers.IntegerField()
+
+
+class ChatTotalsSerializer(TokensSerializer):
+    total_tokens = serializers.IntegerField()
+    api_call_count = serializers.IntegerField()
+    message_count = serializers.IntegerField()
+    log_count = serializers.IntegerField()
+    tool_call_count = serializers.IntegerField()
+
+
+class ChatHeaderSerializer(serializers.Serializer):
+    conversation_id = serializers.IntegerField()
+    order_id = serializers.IntegerField(allow_null=True)
+    title = serializers.CharField()
+    created_at = serializers.DateTimeField()
+
+
+class ConversationRowSerializer(ChatHeaderSerializer, ChatTotalsSerializer):
+    last_message_at = serializers.DateTimeField(allow_null=True)
+
+
+class ConversationPageSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = ConversationRowSerializer(many=True)
+
+
+class PageInfoSerializer(serializers.Serializer):
+    page = serializers.IntegerField()
+    page_size = serializers.IntegerField()
+    count = serializers.IntegerField()
+
+
+class ChatPaginationSerializer(serializers.Serializer):
+    messages = PageInfoSerializer()
+    agent_logs = PageInfoSerializer()
+
+
+class AgentLogSerializer(TokensSerializer):
+    agent = serializers.CharField()
+    tool_name = serializers.CharField(allow_blank=True)
     id = serializers.IntegerField()
     event_type = serializers.ChoiceField(choices=Event.choices)
     event_label = serializers.CharField()
@@ -40,7 +89,14 @@ class AgentLogSerializer(serializers.Serializer):
 
 class AgentLogSummarySerializer(serializers.Serializer):
     log_count = serializers.IntegerField()
+    total_input_tokens = serializers.IntegerField()
+    total_output_tokens = serializers.IntegerField()
+    total_tokens = serializers.IntegerField()
+    total_api_calls = serializers.IntegerField()
     support_count = serializers.IntegerField()
+    manager_count = serializers.IntegerField()
+    risk_count = serializers.IntegerField()
+    token_usage_count = serializers.IntegerField()
     tool_call_count = serializers.IntegerField()
     tool_result_count = serializers.IntegerField()
     final_count = serializers.IntegerField()
@@ -54,6 +110,8 @@ class ConversationCountSerializer(ChartCountSerializer):
 
 
 class AgentLogChartsSerializer(serializers.Serializer):
+    token_usage = DailyUsageSerializer(many=True)
+    agent_usage = AgentUsageSerializer(many=True)
     events = ChartCountSerializer(many=True)
     volume = DailyCountSerializer(many=True)
     tools = ChartCountSerializer(many=True)
@@ -73,8 +131,10 @@ class AgentLogsDashboardSerializer(serializers.Serializer):
     recent_logs = AgentLogSerializer(many=True)
 
 
-AGENT_LOG_PARAMETERS = [
-    OpenApiParameter("event_type", str, enum=Event.values, description="Filter the event feed."),
-    OpenApiParameter("conversation_id", int, description="Show events for this conversation."),
-    OpenApiParameter("date", OpenApiTypes.DATE, description="Filter by local calendar date."),
-]
+class ConversationDetailSerializer(ChatHeaderSerializer):
+    summary = ChatTotalsSerializer()
+    messages = ConversationMessageSerializer(many=True)
+    agent_logs = AgentLogSerializer(many=True)
+    token_usage = AgentUsageSerializer(many=True)
+    pagination = ChatPaginationSerializer()
+    can_view_raw = serializers.BooleanField()

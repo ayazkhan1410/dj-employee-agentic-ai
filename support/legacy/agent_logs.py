@@ -68,6 +68,7 @@ class AgentRunLog:
         message: str,
         *args,
         event_type: str = Event.SUPPORT,
+        tool_name: str = "",
     ) -> None:
         text = message % args if args else message
         content = f">>> {step}\n{text}"
@@ -76,6 +77,8 @@ class AgentRunLog:
             conversation=self.conversation,
             event_type=event_type,
             content=content,
+            agent_name="support",
+            tool_name=tool_name,
         )
 
     def flush(self) -> None:
@@ -161,7 +164,6 @@ class AgentRunLog:
             "AGENT PICKS TOOL",
             "The agent decided it needs a tool. Next tool(s): %s.",
             "; ".join(labeled),
-            event_type=Event.TOOL_CALL,
         )
 
     def calling_tool(self, tool_name, tool_input) -> None:
@@ -173,6 +175,7 @@ class AgentRunLog:
             tool_name,
             purpose,
             _format_args(tool_input),
+            tool_name=tool_name,
             event_type=Event.TOOL_CALL,
         )
 
@@ -182,6 +185,7 @@ class AgentRunLog:
             "Tool %s returned this result: %s",
             tool_name,
             _format_result(result),
+            tool_name=tool_name,
             event_type=Event.TOOL_RESULT,
         )
 
@@ -192,7 +196,6 @@ class AgentRunLog:
             "continuing with empty input.",
             tool_name,
             clip(raw_args, 120),
-            event_type=Event.TOOL_CALL,
         )
 
     def feeding_tool_results(self) -> None:
@@ -200,7 +203,6 @@ class AgentRunLog:
             "SEND TOOL RESULT TO AGENT",
             "Now sending this tool result back to the agent so it can "
             "write the reply.",
-            event_type=Event.TOOL_RESULT,
         )
 
     def empty_agent_text(self, step: int) -> None:

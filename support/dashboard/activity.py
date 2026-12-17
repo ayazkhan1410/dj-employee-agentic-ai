@@ -1,171 +1,131 @@
-import re
-from collections import Counter
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
-from django.db.models import Count, Q
 from django.utils import timezone
 
 from orders.utils.choices import Event
-from support.models import AgentLog, Conversation
-
-_TOOL_NAME_RE = re.compile(
-    r"(?:Agent is calling this tool:\s*|Tool\s+)([A-Za-z0-9_]+)",
-    re.IGNORECASE,
-)
 
 
-def _user_agent_logs(user):
-    return AgentLog.objects.filter(
-        conversation__user=user,
-    ).select_related("conversation", "conversation__order")
-
-
-def _log_to_dict(log: AgentLog) -> dict:
-    conversation = log.conversation
-    order_id = None
-    if conversation is not None:
-        order_id = conversation.order_id
-    return {
-        "id": log.pk,
-        "event_type": log.event_type,
-        "event_label": log.get_event_type_display(),
-        "content": log.content or "",
-        "conversation_id": conversation.pk if conversation else None,
-        "order_id": order_id,
-        "created_at": log.created_at.isoformat(),
-    }
-
-
-def build_agent_logs_dashboard(user, query_params=None) -> dict:
-    """Chart-ready agent activity for the authenticated user."""
-    query_params = query_params or {}
-    logs = _user_agent_logs(user)
-
-    event_filter = (query_params.get("event_type") or "").strip()
-    conversation_filter = (query_params.get("conversation_id") or "").strip()
-    day_filter = (query_params.get("date") or "").strip()
-
-    filtered = logs
-    if event_filter:
-        filtered = filtered.filter(event_type=event_filter)
-    if conversation_filter.isdigit():
-        filtered = filtered.filter(conversation_id=int(conversation_filter))
-    if day_filter:
-        try:
-            day = datetime.strptime(day_filter, "%Y-%m-%d").date()
-        except ValueError:
-            day = None
-        if day is not None:
-            start_dt = timezone.make_aware(datetime.combine(day, time.min))
-            end_dt = start_dt + timedelta(days=1)
-            filtered = filtered.filter(
-                created_at__gte=start_dt,
-                created_at__lt=end_dt,
-            )
-
-    event_rows = {
-        row["event_type"]: row["total"]
-        for row in logs.values("event_type").annotate(total=Count("id"))
-    }
-    events_chart = [
-        {
-            "key": key,
-            "label": label,
-            "value": event_rows.get(key, 0),
-        }
-        for key, label in Event.choices
-        if event_rows.get(key, 0) > 0 or key in {
-            Event.SUPPORT,
-            Event.TOOL_CALL,
-            Event.TOOL_RESULT,
-            Event.FINAL,
-        }
-    ]
-
-    today = timezone.localdate()
-    start = today - timedelta(days=6)
-    start_dt = timezone.make_aware(datetime.combine(start, time.min))
-    daily_counts = Counter()
-    for created_at in logs.filter(created_at__gte=start_dt).values_list(
-        "created_at",
-        flat=True,
-    ):
-        local_day = timezone.localtime(created_at).date()
-        daily_counts[local_day] += 1
-
-    volume_chart = []
-    for offset in range(7):
-        day = start + timedelta(days=offset)
-        volume_chart.append(
-            {
-                "date": day.isoformat(),
-                "label": day.strftime("%a"),
-                "value": daily_counts.get(day, 0),
-            }
+def date_range(start, end):
+    bounds = {}
+    if start and start != date.min:
+        bounds["created_at__gte"] = timezone.make_aware(datetime.combine(start, time.min))
+    if end and end != date.max:
+        bounds["created_at__lt"] = timezone.make_aware(
+            datetime.combine(end + timedelta(days=1), time.min)
         )
+    return bounds
 
-    tool_counts = Counter()
-    for content in logs.filter(event_type=Event.TOOL_CALL).values_list(
-        "content",
-        flat=True,
-    ):
-        if not content:
-            continue
-        match = _TOOL_NAME_RE.search(content)
-        if match:
-            tool_counts[match.group(1)] += 1
 
-    tools_chart = [
-        {"key": name, "label": name, "value": count}
-        for name, count in tool_counts.most_common(8)
-    ]
+def first_error(errors):
+    """Turn DRF validation errors (dict, list or string) into one readable sentence."""
+    if isinstance(errors, dict):
+        field, detail = next(iter(errors.items()))
+        message = first_error(detail)
+        return message if field in ("non_field_errors", "detail") else f"{field}: {message}"
+    if isinstance(errors, (list, tuple)):
+        return first_error(errors[0]) if errors else "Invalid request."
+    return str(errors)
 
-    conversation_qs = (
-        Conversation.objects.filter(user=user)
-        .annotate(log_count=Count("agent_logs", filter=Q(agent_logs__archive_id__isnull=True)))
-        .filter(log_count__gt=0)
-    )
-    conversation_count = conversation_qs.count()
-    conversation_chart = [
-        {
-            "key": str(conv.pk),
-            "label": conv.title or f"Chat #{conv.pk}",
-            "value": conv.log_count,
-            "order_id": conv.order_id,
-            "conversation_id": conv.pk,
-        }
-        for conv in conversation_qs.order_by("-updated_at")[:8]
-    ]
 
-    recent_logs = [
-        _log_to_dict(log)
-        for log in filtered.order_by("-created_at")[:40]
-    ]
+def can_view_raw(user):
+    return user.is_staff and user.has_perm("support.view_agentlog")
 
+
+def usage_totals(rows):
+    inputs = sum(row["input_tokens"] for row in rows)
+    outputs = sum(row["output_tokens"] for row in rows)
+    return {
+        "api_call_count": sum(row["api_calls"] for row in rows),
+        "input_tokens": inputs,
+        "output_tokens": outputs,
+        "total_tokens": inputs + outputs,
+    }
+
+
+def format_log(row):
+    event = Event(row["event_type"])
+    agent = row.pop("agent_name") or "unknown"
+    tool = row["tool_name"]
+    label = event.label
+    if event == Event.FINAL and agent in ("manager", "risk"):
+        label = "Agent reply"
+    if event == Event.TOKEN_USAGE:
+        description = f"{row['input_tokens']:,} input · {row['output_tokens']:,} output"
+    else:
+        description = tool.replace("_", " ").capitalize() or label
+    return {
+        **row,
+        "agent": agent,
+        "event_label": label,
+        "content": row.get("content") or description,
+    }
+
+
+def dashboard_data(counts, daily, usage, tools, conversations, filters, recent):
+    totals = usage_totals(usage)
     return {
         "summary": {
-            "log_count": logs.count(),
-            "support_count": event_rows.get(Event.SUPPORT, 0),
-            "tool_call_count": event_rows.get(Event.TOOL_CALL, 0),
-            "tool_result_count": event_rows.get(Event.TOOL_RESULT, 0),
-            "final_count": event_rows.get(Event.FINAL, 0),
-            "conversation_count": conversation_count,
-            "filtered_count": filtered.count(),
+            **counts,
+            "total_input_tokens": totals["input_tokens"],
+            "total_output_tokens": totals["output_tokens"],
+            "total_tokens": totals["total_tokens"],
+            "total_api_calls": totals["api_call_count"],
         },
         "charts": {
-            "events": events_chart,
-            "volume": volume_chart,
-            "tools": tools_chart,
-            "conversations": conversation_chart,
+            "volume": [
+                {"date": day, "label": day.strftime("%a"), "value": row.get("count", 0)}
+                for day, row in daily.items()
+            ],
+            "token_usage": [
+                {
+                    "date": day,
+                    "input_tokens": row.get("input_tokens", 0),
+                    "output_tokens": row.get("output_tokens", 0),
+                }
+                for day, row in daily.items()
+            ],
+            "agent_usage": usage,
+            "tools": [{"key": name, "label": name, "value": count} for name, count in tools],
+            "events": [
+                {"key": key, "label": label, "value": counts[f"{key}_count"]}
+                for key, label in Event.choices
+            ],
+            "conversations": [
+                {
+                    "key": str(pk),
+                    "label": title or f"Chat #{pk}",
+                    "value": count,
+                    "order_id": order,
+                    "conversation_id": pk,
+                }
+                for pk, title, order, count in conversations
+            ],
         },
-        "filters": {
-            "event_type": event_filter or None,
-            "conversation_id": (
-                int(conversation_filter)
-                if conversation_filter.isdigit()
-                else None
-            ),
-            "date": day_filter or None,
-        },
-        "recent_logs": recent_logs,
+        "filters": {key: filters.get(key) for key in ("event_type", "date", "conversation_id")},
+        "recent_logs": recent,
     }
+
+
+def conversation_rows(page, messages, logs):
+    message_map = {row["conversation_id"]: row for row in messages}
+    log_map = {row["conversation_id"]: row for row in logs}
+    rows = []
+    for chat in page:
+        row = {
+            "conversation_id": chat.id,
+            "order_id": chat.order_id,
+            "title": str(chat),
+            "created_at": chat.created_at,
+            "message_count": 0,
+            "last_message_at": None,
+            "log_count": 0,
+            "tool_call_count": 0,
+            "api_call_count": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            **message_map.get(chat.id, {}),
+            **log_map.get(chat.id, {}),
+        }
+        row["total_tokens"] = row["input_tokens"] + row["output_tokens"]
+        rows.append(row)
+    return rows

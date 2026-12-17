@@ -1,9 +1,11 @@
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { dateTime } from '../format'
 import { EmptyState } from './DeliveryArt'
 
 const EVENT_COLORS = {
   support: 'var(--ink-2)',
+  token_usage: 'var(--activity-green)',
   tool_call: 'var(--label)',
   tool_result: 'var(--st-pending)',
   manager: '#4a7bd9',
@@ -20,7 +22,7 @@ export function AgentStatCards({ summary, activeEvent, onSelectEvent }) {
     { key: null, label: 'All events', value: summary.log_count, note: `${plural(summary.conversation_count ?? 0, 'conversation')}` },
     { key: 'tool_call', label: 'Tool calls', value: summary.tool_call_count, note: 'Lookups the agent chose' },
     { key: 'tool_result', label: 'Tool results', value: summary.tool_result_count, note: 'Data the tools returned' },
-    { key: 'final', label: 'Final replies', value: summary.final_count, note: 'Answers sent to customers' },
+    { key: 'final', label: 'Agent replies', value: summary.final_count, note: 'Replies across all agents' },
   ]
 
   return (
@@ -213,7 +215,8 @@ export function AgentLogFeed({ logs, filtered }) {
                 {log.event_label}
               </span>
               <div>
-                <p>{log.content}</p>
+                <p>{log.agent} · {log.content}</p>
+                <Link className="order-ref" to={`/agent-logs/${log.conversation_id}`}>Conversation #{log.conversation_id} </Link>
                 {log.order_id ? <span className="order-ref">Order #{log.order_id}</span> : null}
               </div>
             </li>

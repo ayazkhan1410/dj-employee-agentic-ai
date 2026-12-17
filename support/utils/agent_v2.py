@@ -77,6 +77,7 @@ def support_agent_v2(conversation_id, order_id, user_id):
             AgentLog(
                 conversation=conversation,
                 event_type=Event.TOKEN_USAGE,
+                agent_name="support",
                 content="Support agent token usage",
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,
@@ -95,6 +96,7 @@ def support_agent_v2(conversation_id, order_id, user_id):
                 AgentLog(
                     conversation=conversation,
                     event_type=Event.FINAL,
+                    agent_name="support",
                     content=(
                         "Support agent replied with no tool call. "
                         f"Reply: {reply_preview}"
@@ -119,6 +121,8 @@ def support_agent_v2(conversation_id, order_id, user_id):
                     AgentLog(
                         conversation=conversation,
                         event_type=Event.TOOL_CALL,
+                        agent_name="support",
+                        tool_name=block.name,
                         content=(
                             f"Support agent is calling {block.name} "
                             f"with {block.input}."
@@ -134,6 +138,8 @@ def support_agent_v2(conversation_id, order_id, user_id):
                     AgentLog(
                         conversation=conversation,
                         event_type=Event.TOOL_RESULT,
+                        agent_name="support",
+                        tool_name=block.name,
                         content=(
                             f"{block.name} finished. "
                             f"Result: {result_preview}"
@@ -165,6 +171,7 @@ def support_agent_v2(conversation_id, order_id, user_id):
         AgentLog(
             conversation=conversation,
             event_type=Event.SUPPORT,
+            agent_name="support",
             content=(
                 f"Support agent failed for order {order_id}, "
                 f"user {user_id}. Error: {error_preview}"
@@ -198,6 +205,7 @@ def manager_support_agent_v2(case_summary, user_id, conversation_id):
             AgentLog(
                 conversation=conversation,
                 event_type=Event.TOKEN_USAGE,
+                agent_name="manager",
                 content="Manager agent token usage",
                 input_tokens=response.usage.input_tokens,
                 output_tokens=response.usage.output_tokens,
@@ -216,6 +224,7 @@ def manager_support_agent_v2(case_summary, user_id, conversation_id):
                 AgentLog(
                     conversation=conversation,
                     event_type=Event.FINAL,
+                    agent_name="manager",
                     content=(
                         "Manager agent replied with no tool call. "
                         f"Reply: {reply_preview}"
@@ -237,6 +246,8 @@ def manager_support_agent_v2(case_summary, user_id, conversation_id):
                     AgentLog(
                         conversation=conversation,
                         event_type=Event.TOOL_CALL,
+                        agent_name="manager",
+                        tool_name=block.name,
                         content=(
                             f"Manager agent is calling {block.name} "
                             f"for user {user_id} with {block.input}."
@@ -250,6 +261,8 @@ def manager_support_agent_v2(case_summary, user_id, conversation_id):
                     AgentLog(
                         conversation=conversation,
                         event_type=Event.TOOL_RESULT,
+                        agent_name="manager",
+                        tool_name=block.name,
                         content=(
                             f"{block.name} finished for the manager. "
                             f"Result: {result_preview}"
@@ -281,6 +294,7 @@ def manager_support_agent_v2(case_summary, user_id, conversation_id):
         AgentLog(
             conversation=conversation,
             event_type=Event.MANAGER,
+            agent_name="manager",
             content=(
                 f"Manager agent failed for user {user_id}. "
                 f"Error: {error_preview}"
@@ -321,6 +335,7 @@ def risk_support_agent_v2(user_id, conversation_id):
             AgentLog(
                 conversation=conversation,
                 event_type=Event.TOKEN_USAGE,
+                agent_name="risk",
                 content="Risk agent token usage",
                 input_tokens=response.usage.input_tokens,
                 output_tokens=response.usage.output_tokens,
@@ -343,6 +358,7 @@ def risk_support_agent_v2(user_id, conversation_id):
                 AgentLog(
                     conversation=conversation,
                     event_type=Event.FINAL,
+                    agent_name="risk",
                     content=(
                         "Risk agent replied with no tool call. "
                         f"Reply: {reply_preview}"
@@ -363,6 +379,8 @@ def risk_support_agent_v2(user_id, conversation_id):
                     AgentLog(
                         conversation=conversation,
                         event_type=Event.TOOL_CALL,
+                        agent_name="risk",
+                        tool_name=block.name,
                         content=(
                             f"Risk agent is calling {block.name} "
                             f"for user {user_id} with {block.input}."
@@ -376,6 +394,8 @@ def risk_support_agent_v2(user_id, conversation_id):
                     AgentLog(
                         conversation=conversation,
                         event_type=Event.TOOL_RESULT,
+                        agent_name="risk",
+                        tool_name=block.name,
                         content=(
                             f"{block.name} finished for the risk agent. "
                             f"Result: {result_preview}"
@@ -407,6 +427,7 @@ def risk_support_agent_v2(user_id, conversation_id):
         AgentLog(
             conversation=conversation,
             event_type=Event.RISK,
+            agent_name="risk",
             content=(
                 f"Risk agent failed for user {user_id}. "
                 f"Error: {error_preview}"
