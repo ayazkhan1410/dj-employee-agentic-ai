@@ -3,13 +3,13 @@ from drf_spectacular.utils import OpenApiExample, OpenApiResponse, extend_schema
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.serializers import TokenRefreshSerializer
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.serializers import TokenBlacklistSerializer, TokenRefreshSerializer
+from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView, TokenRefreshView
 
 from accounts.serializers import (
-    AccessTokenSerializer,
     EmailTokenObtainPairSerializer,
     LoginResponseSerializer,
+    RefreshedTokensSerializer,
     SignupResponseSerializer,
     SignupSerializer,
     UserSerializer,
@@ -73,16 +73,34 @@ class LoginView(TokenObtainPairView):
 @extend_schema_view(post=extend_schema(
     tags=["Authentication"],
     summary="Refresh the access token",
-    description="Send the `refresh` token from login to obtain a new `access` token.",
+    description=(
+        "Send the `refresh` token to obtain a new `access` token and a new `refresh` token. "
+        "The refresh token you sent is blacklisted, so always store the new one."
+    ),
     auth=[],
     request=TokenRefreshSerializer,
     responses={
-        200: AccessTokenSerializer,
+        200: RefreshedTokensSerializer,
         400: OpenApiResponse(OpenApiTypes.OBJECT, "Missing or malformed request body."),
         401: OpenApiResponse(DetailErrorSerializer, "Invalid or expired refresh token."),
     },
 ))
 class RefreshView(TokenRefreshView):
+    pass
+
+
+@extend_schema_view(post=extend_schema(
+    tags=["Authentication"],
+    summary="Sign out",
+    description="Blacklists the `refresh` token so it can never be used again.",
+    auth=[],
+    request=TokenBlacklistSerializer,
+    responses={
+        200: OpenApiResponse(OpenApiTypes.OBJECT, "Signed out. Empty object."),
+        401: OpenApiResponse(DetailErrorSerializer, "Invalid, expired or already blacklisted token."),
+    },
+))
+class LogoutView(TokenBlacklistView):
     pass
 
 

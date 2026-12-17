@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { logoutSession } from '../api'
 
 function readUser() {
   try {
@@ -19,9 +20,7 @@ export default function useSession() {
   }, [user, navigate])
 
   function logout() {
-    localStorage.removeItem('access')
-    localStorage.removeItem('refresh')
-    localStorage.removeItem('user')
+    logoutSession()
     navigate('/login')
   }
 

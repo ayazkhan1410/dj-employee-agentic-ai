@@ -18,6 +18,7 @@ class SwaggerTests(TestCase):
         expected = {
             "/api/auth/signup/": {"post": "201"},
             "/api/auth/login/": {"post": "200"},
+            "/api/auth/logout/": {"post": "200"},
             "/api/auth/me/": {"get": "200"},
             "/api/token/refresh/": {"post": "200"},
             "/api/orders/": {"get": "200", "post": "201"},
@@ -27,7 +28,9 @@ class SwaggerTests(TestCase):
             "/api/support/chat/": {"get": "200", "post": "200"},
             "/api/support/chat/{order_id}/": {"get": "200", "post": "200"},
         }
-        public_paths = {"/api/auth/signup/", "/api/auth/login/", "/api/token/refresh/"}
+        public_paths = {
+            "/api/auth/signup/", "/api/auth/login/", "/api/auth/logout/", "/api/token/refresh/",
+        }
         for path, operations in expected.items():
             self.assertEqual(set(paths[path]), set(operations))
             for method, success_status in operations.items():
@@ -90,7 +93,7 @@ class SwaggerTests(TestCase):
             "/api/token/refresh/", {"refresh": login.json()["refresh"]}, format="json"
         )
         self.assertEqual(refresh.status_code, 200)
-        self.assertEqual(set(refresh.json()), {"access"})
+        self.assertEqual(set(refresh.json()), {"access", "refresh"})
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.json()['access']}")
         self.assertEqual(client.get("/api/auth/me/").json(), signup.json()["user"])
 

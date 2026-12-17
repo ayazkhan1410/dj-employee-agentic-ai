@@ -4,6 +4,7 @@ import {
   ActivityBars, AgentLogFeed, AgentStatCards, ConversationBars, EventMix, ToolBars,
 } from '../components/AgentLogCharts'
 import { AgentBreakdown, Metrics, UsageTrend } from '../components/UsageCharts'
+import AgentActivityLogs from '../components/AgentActivityLogs'
 import ConversationList from '../components/ConversationList'
 import AppLayout from '../components/AppLayout'
 import { Loading } from '../components/DeliveryArt'
@@ -17,7 +18,8 @@ export default function AgentLogs() {
 }
 
 function Dashboard() {
-  const [feed, setFeed] = useState(false)
+  const [view, setView] = useState('conversations')
+  const feed = view === 'feed'
   const [filters, setFilters] = useState({})
   const [refresh, setRefresh] = useState(0)
   const [live, setLive] = useState(false)
@@ -42,13 +44,15 @@ function Dashboard() {
         </div>
       </div>
       <div className="activity-tabs">
-        <button aria-pressed={!feed} onClick={() => { setFeed(false); setLive(false); setFilters({}) }}>Conversations</button>
-        <button aria-pressed={feed} onClick={() => setFeed(true)}>Activity feed</button>
+        <button aria-pressed={view === 'conversations'} onClick={() => { setView('conversations'); setLive(false); setFilters({}) }}>Conversations</button>
+        <button aria-pressed={feed} onClick={() => { setView('feed'); setLive(false) }}>Activity feed</button>
+        <button aria-pressed={view === 'story'} onClick={() => { setView('story'); setLive(false); setFilters({}) }}>Agent activity logs</button>
         {hasFilters && <button onClick={() => setFilters({})}>Clear filters</button>}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {!error && !data && <Loading>Loading agent activity…</Loading>}
-      {!feed && <>
+      {view === 'story' && <AgentActivityLogs refresh={refresh} />}
+      {view === 'conversations' && <>
         {data && <>
           <Metrics items={[
             ['Total tokens', summary.total_api_calls ? summary.total_tokens : null],

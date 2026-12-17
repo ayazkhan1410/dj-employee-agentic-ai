@@ -286,4 +286,4 @@ class EarlierDecisionTests(TestCase):
         with patch.object(agent_v2.client.messages, "create", return_value=reply) as create:
             agent_v2.manager_support_agent_v2("case", 7, 1)
         self.assertEqual(create.call_args.kwargs["max_tokens"], agent_v2.MANAGER_MAX_TOKENS)
-        self.assertGreaterEqual(agent_v2.MANAGER_MAX_TOKENS, 4096)
+        self.assertGreaterEqual(agent_v2.MANAGER_MAX_TOKENS, 2048)

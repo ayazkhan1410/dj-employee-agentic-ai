@@ -239,3 +239,38 @@
   .usage-breakdown { gap: 5%; }
   .activity-tabs { gap: 16px; }
 }
+
+/* Story tab: what the AI did for each customer question */
+.story { padding: 8px 24px 24px; }
+.story-turn + .story-turn { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.story-turn header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 14px 0 10px; }
+.story-turn h3 { font-size: 15px; font-weight: 600; }
+.story-turn header span { font-size: 13px; color: var(--ink-3); }
+.story-turn ol { margin: 0; padding: 0; list-style: none; }
+.story-step { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 14px; padding-bottom: 18px; }
+.story-step::before { content: ''; position: absolute; left: 13px; top: 28px; bottom: 2px; width: 2px; background: var(--line-strong); }
+.story-step:last-child { padding-bottom: 0; }
+.story-step:last-child::before { display: none; }
+.story-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--activity-green); color: #fff; font-size: 13px; font-weight: 700; }
+.story-step.warn .story-mark { background: #b3261e; }
+.story-step b { font-weight: 600; margin-right: 8px; }
+.story-step p { margin-top: 4px; color: var(--ink-2); overflow-wrap: anywhere; white-space: pre-wrap; }
+.story-step .story-quote { padding: 10px 14px; border-radius: 12px; background: var(--surface-2); color: var(--ink); }
+@media (max-width: 640px) {
+  .story { padding: 4px 14px 18px; }
+}
+
+/* Agent activity logs tab: one expandable card per conversation */
+.agent-activity { display: grid; gap: 12px; }
+.agent-activity-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 16px 24px; text-align: left; background: none; border: 0; cursor: pointer; color: inherit; font: inherit; }
+.agent-activity-head > span { display: grid; gap: 4px; min-width: 0; }
+.agent-activity-head b { font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.agent-activity-head small { color: var(--ink-3); font-size: 13px; }
+.agent-activity-head svg { flex: none; transition: transform 0.2s; }
+.agent-activity-item.open .agent-activity-head svg { transform: rotate(180deg); }
+.agent-activity-body { border-top: 1px solid var(--line); padding-bottom: 20px; }
+.agent-activity-body > .btn { margin: 4px 24px 0; }
+@media (max-width: 640px) {
+  .agent-activity-head { padding: 14px; }
+  .agent-activity-body > .btn { margin-inline: 14px; }
+}

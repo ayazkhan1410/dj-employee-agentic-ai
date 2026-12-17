@@ -18,7 +18,14 @@ function clearAuth() {
   localStorage.removeItem('user')
 }
 
-async function refreshAccessToken() {
+// Refresh tokens are single-use (rotated), so parallel 401s must share one refresh call.
+let refreshing = null
+function refreshAccessToken() {
+  refreshing ??= requestNewTokens().finally(() => { refreshing = null })
+  return refreshing
+}
+
+async function requestNewTokens() {
   const refresh = localStorage.getItem('refresh')
   if (!refresh) return null
 
@@ -34,6 +41,7 @@ async function refreshAccessToken() {
   }
 
   localStorage.setItem('access', data.access)
+  if (data.refresh) localStorage.setItem('refresh', data.refresh)
   return data.access
 }
 
@@ -86,6 +94,18 @@ async function request(path, options = {}, retry = true) {
     throw new Error(extractError(data))
   }
   return data
+}
+
+// Blacklists the refresh token on the server, then forgets the session. Signs out locally even if offline.
+export async function logoutSession() {
+  const refresh = localStorage.getItem('refresh')
+  clearAuth()
+  if (!refresh) return
+  await fetch(`${API_URL}/api/auth/logout/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh }),
+  }).catch(() => {})
 }
 
 export function signup({ name, email, password }) {

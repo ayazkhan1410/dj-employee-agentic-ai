@@ -86,6 +86,10 @@ class AccessTokenSerializer(serializers.Serializer):
     access = serializers.CharField(help_text="JWT access token for the Authorization header.")
 
 
+class RefreshedTokensSerializer(AccessTokenSerializer):
+    refresh = serializers.CharField(help_text="New refresh token. The one you sent is now blacklisted.")
+
+
 class LoginResponseSerializer(AccessTokenSerializer):
     refresh = serializers.CharField(help_text="Refresh token for POST /api/token/refresh/.")
     user = UserSerializer()
