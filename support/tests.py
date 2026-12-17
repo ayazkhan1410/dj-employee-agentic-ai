@@ -4,39 +4,65 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from django.contrib.auth.models import User
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from orders.models import Order, RefundRequest
-from orders.utils.choices import RefundStatus
+from orders.utils.choices import Event, RefundStatus
 from support.legacy import agent
 from support.models import Conversation, Message
 from support.utils import agent_v2
 from support.utils.tools import get_user_refund_risk
 
 
-class RiskAgentTests(SimpleTestCase):
+def claude_response(stop_reason, content, input_tokens, output_tokens):
+    return SimpleNamespace(
+        stop_reason=stop_reason,
+        content=content,
+        usage=SimpleNamespace(input_tokens=input_tokens, output_tokens=output_tokens),
+    )
+
+
+class RiskAgentTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        user = User.objects.create_user(pk=7, username="test-customer")
+        cls.conversation = Conversation.objects.create(pk=1, user=user)
+
+    def usage(self):
+        return list(
+            self.conversation.agent_logs.filter(event_type=Event.TOKEN_USAGE)
+            .order_by("pk")
+            .values_list("content", "input_tokens", "output_tokens")
+        )
+
     def test_support_calls_manager_directly_with_authenticated_user(self):
         call = SimpleNamespace(
-            type="tool_use", name="escalate_to_manager", id="m",
+            type="tool_use",
+            name="escalate_to_manager",
+            id="m",
             input={"case_summary": "Damaged parcel", "user_id": 999},
         )
+        history = SimpleNamespace(type="tool_use", name="get_refund_history", id="h", input={})
         turns = [
-            SimpleNamespace(stop_reason="tool_use", content=[call]),
-            SimpleNamespace(
-                stop_reason="end_turn", content=[SimpleNamespace(type="text", text="OK")]
-            ),
+            claude_response("tool_use", [history, call], 120, 20),
+            claude_response("end_turn", [SimpleNamespace(type="text", text="OK")], 230, 7),
         ]
         with (
-            patch.object(Conversation.objects, "get") as get_conversation,
             patch.object(agent_v2.client.messages, "create", side_effect=turns),
             patch.object(agent_v2, "manager_support_agent_v2", return_value="Approve") as manager,
         ):
-            get_conversation.return_value.pk = 1
-            get_conversation.return_value.messages.order_by.return_value = []
             self.assertEqual(agent_v2.support_agent_v2(1, 2, 7), "OK")
         manager.assert_called_once_with("Damaged parcel", 7, 1)
-
+        self.assertEqual(
+            self.usage(),
+            [
+                ("Support agent token usage", 120, 20),
+                ("Support agent token usage", 230, 7),
+            ],
+        )
+        other_logs = self.conversation.agent_logs.exclude(event_type=Event.TOKEN_USAGE)
+        self.assertEqual(other_logs.filter(input_tokens=0, output_tokens=0).count(), 5)
 
     def test_manager_calls_risk_directly_with_authenticated_user(self):
         call = SimpleNamespace(
@@ -44,41 +70,47 @@ class RiskAgentTests(SimpleTestCase):
         )
         decision = SimpleNamespace(type="text", text="Decision: Approve refund")
         turns = [
-            SimpleNamespace(stop_reason="tool_use", content=[call]),
-            SimpleNamespace(stop_reason="end_turn", content=[decision]),
+            claude_response("tool_use", [call], 105, 12),
+            claude_response("end_turn", [decision], 177, 19),
         ]
         with (
-            patch.object(Conversation.objects, "get") as get_conversation,
-            patch.object(agent_v2, "AgentLog"),
             patch.object(agent_v2.client.messages, "create", side_effect=turns) as create,
             patch.object(agent_v2, "risk_support_agent_v2", return_value="Risk level: LOW") as risk,
         ):
-            get_conversation.return_value.pk = 1
             result = agent_v2.manager_support_agent_v2(
-                "Check the claims", user_id=7, conversation_id=1,
+                "Check the claims",
+                user_id=7,
+                conversation_id=1,
             )
 
         risk.assert_called_once_with(7, 1)
         self.assertEqual(result, decision.text)
+        self.assertEqual(
+            self.usage(),
+            [
+                ("Manager agent token usage", 105, 12),
+                ("Manager agent token usage", 177, 19),
+            ],
+        )
         self.assertEqual(
             create.call_args.kwargs["messages"][-1]["content"],
             [{"type": "tool_result", "tool_use_id": "r", "content": "Risk level: LOW"}],
         )
 
     def test_truncated_verdict_is_discarded_without_retry(self):
-        response = SimpleNamespace(
-            stop_reason="max_tokens",
-            content=[SimpleNamespace(type="text", text="Risk level: HIGH")],
+        response = claude_response(
+            "max_tokens", [SimpleNamespace(type="text", text="Risk level: HIGH")], 409, 2048
         )
         with (
-            patch.object(Conversation.objects, "get"),
             patch.object(agent_v2.client.messages, "create", return_value=response) as create,
             patch.object(agent_v2.traceback, "print_exc") as log_exception,
         ):
             self.assertEqual(
-                agent_v2.risk_support_agent_v2(7, 1), agent_v2.RISK_FALLBACK,
+                agent_v2.risk_support_agent_v2(7, 1),
+                agent_v2.RISK_FALLBACK,
             )
 
+        self.assertEqual(self.usage(), [("Risk agent token usage", 409, 2048)])
         create.assert_called_once()
         self.assertEqual(create.call_args.kwargs["max_tokens"], 2048)
         log_exception.assert_not_called()

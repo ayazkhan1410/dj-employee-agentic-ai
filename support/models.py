@@ -37,6 +37,8 @@ class AgentLog(TimeStampedModel):
     )
     event_type = models.CharField(max_length=255, choices=Event.choices)
     content = models.TextField(null=True, blank=True)
+    input_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
 
     def __str__(self):
         return f"{self.get_event_type_display()} #{self.pk}"

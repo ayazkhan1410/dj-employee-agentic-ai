@@ -67,6 +67,21 @@ def support_agent_v2(conversation_id, order_id, user_id):
                 messages=conversation_messages,
             )
 
+            input_tokens = response.usage.input_tokens
+            output_tokens = response.usage.output_tokens
+
+            print("INPUT TOKENS =======", input_tokens)
+            print("OUTPUT TOKENS ========", output_tokens)
+
+            # One Claude response can contain several tool calls. Count its tokens once.
+            AgentLog(
+                conversation=conversation,
+                event_type=Event.TOKEN_USAGE,
+                content="Support agent token usage",
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+            )
+
             if response.stop_reason == "end_turn":
                 reply = "\n".join(
                     block.text
@@ -178,6 +193,14 @@ def manager_support_agent_v2(case_summary, user_id, conversation_id):
                 system=MANAGER_SYSTEM_PROMPT,
                 tools=MANAGER_TOOLS,
                 messages=manager_messages,
+            )
+
+            AgentLog(
+                conversation=conversation,
+                event_type=Event.TOKEN_USAGE,
+                content="Manager agent token usage",
+                input_tokens=response.usage.input_tokens,
+                output_tokens=response.usage.output_tokens,
             )
 
             if response.stop_reason == "end_turn":
@@ -293,6 +316,14 @@ def risk_support_agent_v2(user_id, conversation_id):
                 system=RISK_SYSTEM_PROMPT,
                 tools=RISK_TOOLS,
                 messages=risk_agent_messages,
+            )
+
+            AgentLog(
+                conversation=conversation,
+                event_type=Event.TOKEN_USAGE,
+                content="Risk agent token usage",
+                input_tokens=response.usage.input_tokens,
+                output_tokens=response.usage.output_tokens,
             )
 
             if response.stop_reason == "max_tokens":

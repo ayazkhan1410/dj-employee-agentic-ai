@@ -33,6 +33,7 @@ class Role(models.TextChoices):
 
 class Event(models.TextChoices):
     SUPPORT = "support", "Support Agent"
+    TOKEN_USAGE = "token_usage", "Token Usage"
     TOOL_CALL = "tool_call", "Tool Call"
     TOOL_RESULT = "tool_result", "Tool Result"
     MANAGER = "manager", "Manager Agent"
