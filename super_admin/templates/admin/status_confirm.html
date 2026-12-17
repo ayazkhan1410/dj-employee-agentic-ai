@@ -1,0 +1,17 @@
+{% extends "admin/base_site.html" %}
+{% load l10n %}
+{% block content %}
+<form class="card detail-box" method="post">{% csrf_token %}
+  <h2>{{ ids|length }} selected order{{ ids|pluralize }}</h2>
+  <p>{% for id in ids|slice:":12" %}#{{ id }} {% endfor %}{% if ids|length > 12 %}…{% endif %}</p>
+  {% for id in ids %}<input type="hidden" name="{{ checkbox }}" value="{{ id|unlocalize }}">{% endfor %}
+  <input type="hidden" name="action" value="update_status">
+  <label for="status">New status</label>
+  <select id="status" name="status" required>
+    <option value="">Choose status</option>
+    {% for key, label in statuses %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+  </select>
+  <button class="primary" name="confirm" type="submit">Update orders</button>
+  <a href="{{ request.get_full_path }}" class="reset">Cancel</a>
+</form>
+{% endblock %}

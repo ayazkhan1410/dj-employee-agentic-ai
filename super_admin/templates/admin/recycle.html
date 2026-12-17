@@ -1,0 +1,14 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<section class="card">
+  <div class="card-heading"><h2>Archived records</h2><span>{{ results.paginator.count }} entries</span></div>
+  {% for batch in results %}
+    <div class="queue-row">
+      <span>{{ batch.title }}<small>{{ batch.kind|capfirst }} · {{ batch.record_count }} record{{ batch.record_count|pluralize }} including related data</small>
+      <small>{{ batch.deleted_by|default:"Former staff" }} · {{ batch.deleted_at|date:"M j, Y H:i" }}</small></span>
+      {% if batch.can_restore %}<form method="post" action="{% url 'super_admin:restore' batch.pk %}">{% csrf_token %}<button type="submit" class="quiet-action">Restore</button></form>{% endif %}
+    </div>
+  {% empty %}<p class="empty">No deleted records available to you.</p>{% endfor %}
+  {% include "admin/pager.html" %}
+</section>
+{% endblock %}

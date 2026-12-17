@@ -1,8 +1,11 @@
 from django.contrib import admin
+from django.http import HttpResponseNotAllowed
 from django.utils.html import format_html
+from simple_history.admin import SimpleHistoryAdmin
 
 from orders.models import Category, Order, OrderItem, Product, RefundRequest
 from super_admin.display import RecordAdmin, badge, identity, money, preview
+from super_admin.status import update_status
 
 
 @admin.register(Category)
@@ -34,7 +37,11 @@ class ProductAdmin(RecordAdmin):
 
 
 @admin.register(Order)
-class OrderAdmin(RecordAdmin):
+class OrderAdmin(RecordAdmin, SimpleHistoryAdmin):
+    object_history_form_template = "admin/order_revision.html"
+    history_list_display = ("status", "total_amount")
+
+    actions = (*RecordAdmin.actions, update_status)
     list_display = ("reference", "customer", "created", "status_label", "shipping", "total")
     list_filter = ("status", "carrier", "created_at")
     list_select_related = ("user",)
@@ -58,6 +65,13 @@ class OrderAdmin(RecordAdmin):
         ),
         ("Record history", {"fields": ("created_at", "updated_at")}),
     )
+
+    def history_form_view(self, request, object_id, version_id, extra_context=None):
+        # Reversions must never bypass the recycle bin or change an order via a snapshot.
+        if request.method not in {"GET", "HEAD"}:
+            return HttpResponseNotAllowed(["GET", "HEAD"])
+        context = {**(extra_context or {}), "opts": self.opts, "version_id": version_id}
+        return super().history_form_view(request, object_id, version_id, context)
 
     @admin.display(description="Order", ordering="pk")
     def reference(self, obj):

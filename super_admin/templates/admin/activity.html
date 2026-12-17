@@ -1,0 +1,23 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<section class="card">
+  <form class="record-tools" method="get">
+    <input name="q" type="search" value="{{ query }}" placeholder="Admin or record" aria-label="Admin or record">
+    <select name="kind" aria-label="Activity type">
+      <option value="">All activity</option>
+      <option value="session" {% if kind == 'session' %}selected{% endif %}>Sign-ins and sign-outs</option>
+      <option value="edit" {% if kind == 'edit' %}selected{% endif %}>Record changes</option>
+      <option value="export" {% if kind == 'export' %}selected{% endif %}>Exports</option>
+    </select>
+    <button class="primary" type="submit">Filter</button>
+    <a class="reset" href="{% url 'super_admin:activity' %}">Reset</a>
+  </form>
+  {% for event in results %}
+    <div class="queue-row activity-event">
+      <span>{{ event.user.username }} · {{ event.label }}<small>{{ event.object_repr }}</small>{% if event.detail %}<small>{{ event.detail }}</small>{% endif %}</span>
+      <time>{{ event.action_time|date:"M j, Y H:i" }}</time>
+    </div>
+  {% empty %}<p class="empty">No activity found.</p>{% endfor %}
+  {% include "admin/pager.html" %}
+</section>
+{% endblock %}

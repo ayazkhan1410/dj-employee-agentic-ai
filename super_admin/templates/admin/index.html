@@ -19,6 +19,7 @@
   </div>
 {% endif %}
 {% if data.orders != None %}
+  {% include "admin/analytics.html" with stats=data.analytics %}
   <section class="card orders-panel">
     <div class="card-heading">
       <h2>Recent orders</h2>

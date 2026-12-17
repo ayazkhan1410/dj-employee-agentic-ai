@@ -1,0 +1,48 @@
+{% load desk %}
+<div class="record-tools list-options">
+  {% if range_field %}
+    <details class="filter">
+      <summary>{% icon "clock" %}{% if cl.params.start or cl.params.end %}<span class="applied">{{ cl.params.start|default:"Any" }} – {{ cl.params.end|default:"Any" }}</span>{% else %}Date range{% endif %}{% icon "down" %}</summary>
+      <form method="get" class="menu tool-form">
+        <strong>{% if range_field == 'date_joined' %}Joined{% else %}Created{% endif %} · inclusive dates</strong>
+        {% for key, value in range_params %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        <label>From <input type="date" name="start" value="{{ cl.params.start }}"></label>
+        <label>Through <input type="date" name="end" value="{{ cl.params.end }}"></label>
+        <button type="submit" class="primary">Apply range</button>
+        <a href="{% querystring start=None end=None p=None %}">Clear dates</a>
+      </form>
+    </details>
+  {% endif %}
+  <details class="filter">
+    <summary>Saved filters {% icon "down" %}</summary>
+    <div class="menu">
+      {% for saved in saved_filters %}<a href="?{{ saved.query }}">{{ saved.name }}</a>{% endfor %}
+      <form method="post" class="tool-form">{% csrf_token %}
+        <label>Save current filters <input type="text" name="name" maxlength="80" required placeholder="Filter name"></label>
+        <button class="primary" type="submit" name="desk" value="save">Save filter</button>
+      </form>
+      <a href="{% url 'super_admin:workspace' %}">Manage saved filters</a>
+    </div>
+  </details>
+  <details class="filter align-end">
+    <summary>Columns {% icon "down" %}</summary>
+    <form class="menu tool-form" method="post">{% csrf_token %}
+      {% for name, label, visible in columns %}
+        <label><input type="checkbox" name="column" value="{{ name }}" {% if visible %}checked{% endif %} {% if forloop.first %}disabled{% endif %}> {{ label|capfirst }}</label>
+      {% endfor %}
+      <button type="submit" name="desk" value="columns" class="primary">Apply columns</button>
+    </form>
+  </details>
+  {% if cl.result_count %}
+    <details class="filter">
+      <summary>Export {% icon "down" %}</summary>
+      <form method="post" class="menu">{% csrf_token %}
+        <strong>All {{ cl.result_count }} matching records</strong>
+        <button type="submit" name="desk" value="xlsx">Excel (.xlsx)</button>
+        <button type="submit" name="desk" value="csv">CSV (.csv)</button>
+        <button type="submit" name="desk" value="pdf">PDF (.pdf)</button>
+      </form>
+    </details>
+  {% endif %}
+  {% if cl.date_error %}<span role="alert">Choose valid dates with the start on or before the end.</span>{% endif %}
+</div>

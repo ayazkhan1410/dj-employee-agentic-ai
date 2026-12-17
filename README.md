@@ -154,7 +154,8 @@ docker compose up --build
 |---|---|
 | App | http://localhost:3000 |
 | API | http://localhost:9000 |
-| Django admin | http://localhost:9000/admin |
+| Django admin | http://localhost:9000/admin/ |
+| Database health | http://localhost:9000/health/ |
 
 On every start the backend waits for MySQL, runs migrations and seeds demo data:
 
@@ -200,6 +201,27 @@ The API only accepts browser requests from port 3000 (localhost and private LAN 
 
 To use the Docker MySQL from a local shell, keep `DB_HOST=127.0.0.1` and `DB_PORT=3307`: Compose publishes MySQL on host port 3307.
 
+## Monitoring, login protection and history
+
+All four integrations are included in `requirements.txt`. To update an existing virtual environment, run the following from the project root.
+
+```bash
+python -m pip install -r requirements.txt
+python manage.py migrate --noinput
+python manage.py check
+```
+
+For Docker, rebuild the backend with `docker compose build backend`. On the next container creation, the entrypoint applies migrations and runs the demo seed command. **The seed command resets demo passwords.** Use the Docker quick start only for development. Remove the demo seed step before deploying to a shared environment.
+
+| Integration | How to use it |
+|---|---|
+| [django-axes 9.1.0](https://django-axes.readthedocs.io/en/stable/2_installation.html) | Admin login and `POST /api/auth/login/` return HTTP 429 after five failed attempts for the same identifier and IP. The cooldown is 15 minutes. Review **Login security → Access attempts**. |
+| [django-health-check 4.8.0](https://codingjoe.dev/django-health-check/install/) | [Open the database check](http://localhost:9000/health/) or run `python manage.py health_check health_check --no-http`. This release works in both the Python 3.12 Docker backend and the local Python 3.14 environment. |
+| [django-simple-history 3.13.0](https://django-simple-history.readthedocs.io/en/latest/admin.html) | Open **Orders → select an order → History** for read-only revisions. Existing orders get a baseline snapshot. Admin and API edits, bulk status changes, archiving and restoring an order are tracked. |
+| [django-silk 5.6.0](https://pypi.org/project/django-silk/) | Local SQL profiling is off by default. With both `DEBUG=True` and `ENABLE_SILK=True`, migrate and sign in as a superuser. Visit the order list and open **SQL profiler** at `/silk/`. |
+
+Use the [step-by-step verification guide](docs/admin-packages.md) for test accounts, lockout recovery, token-protected health checks, revision comparisons and local profiling. After an upgrade, staff with sessions created by the old authentication backend may need to sign in again.
+
 ## Configuration
 
 | Variable | Purpose |
@@ -208,6 +230,8 @@ To use the Docker MySQL from a local shell, keep `DB_HOST=127.0.0.1` and `DB_POR
 | `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `MYSQL_ROOT_PASSWORD` | Database |
 | `CORS_ALLOWED_ORIGINS` | Extra frontend origins allowed to call the API |
 | `JWT_ACCESS_DAYS`, `JWT_REFRESH_DAYS` | Token lifetimes, 1 and 7 days by default |
+| `HEALTH_CHECK_AUTH_TOKEN` | Optional private bearer token for `/health/`. Set this or restrict network access outside local development. |
+| `ENABLE_SILK` | Defaults to `False`. Local profiling also requires `DEBUG=True`. |
 | `PAGE_SIZE` | Default page size for order lists |
 | `ANTHROPIC_API_KEY` | Required: the active support agent (v2) reads it when the app starts |
 | `CLAUDE_MODEL_HAIKU`, `CLAUDE_MODEL_SONNET` | Claude model IDs, default `claude-haiku-5-5` and `claude-sonnet-5-5` |
@@ -261,6 +285,19 @@ open **Support → Conversations** and select the conversation. Staff with messa
 access can read the latest 50 messages in chronological order and follow
 **Manage messages** for the complete history.
 
+### Working with records
+
+- Select a bar in **Overview** to open orders for that day or status. The weekly order count includes cancellations. The dollar total excludes them.
+- On a list, combine search and filters with **Date range**. Both endpoints are inclusive in the project time zone. Users use their join date. Groups have no date field.
+- Use **Columns** to choose fields. The first column stays visible so you can open the record. **Saved filters** stores a named search. Reusing its name updates it.
+- **Export** downloads every matching row in CSV, Excel or PDF. For a subset, select rows and use the action menu. Each model has an explicit export field list, independent of hidden columns. Anyone with model view permission can export those fields. Handle downloads as customer data.
+- Select orders, choose **Update order status**, click **Go**, review the selection and confirm a status. This updates records and logs changes without sending customer notifications.
+- Open **Users → View profile** for a customer's orders, refunds and conversations. Sections require their respective model permissions.
+- Open a record and select **Bookmark**. **My workspace** holds your bookmarks, saved filters and 20 latest views. Column preferences are private too.
+- Admin deletions for commerce and support records move active descendants to **Recycle bin** together. Restore requires change and delete permissions for the affected models. Restore a deleted parent before restoring a separately deleted child. There is no automatic purge. Account and group deletion are disabled here. Deactivate users to retain their history.
+- The recycle bin covers admin deletes only. Existing API deletes and direct ORM deletes can still permanently remove records, including related rows. Archive data is hidden from normal queries via the default manager. Use `all_objects` only for maintenance.
+- Superusers can filter **Admin activity** by admin or record, sign-ins and sign-outs, exports and record changes. Session tracking starts when this feature is deployed and covers Django admin sign-in and sign-out.
+
 The [super_admin](super_admin/) app customizes Django's built-in admin. Django discovers
 its [admin package](super_admin/admin/__init__.py) at startup. Each module registers
 the existing models for one area of the business. The models, migrations and
@@ -296,7 +333,15 @@ super_admin/       Django staff interface at /admin/
     accounts.py    users and access levels
     orders.py      catalog, orders, items and refunds
     support.py     conversations, messages and agent logs
-  dashboard.py     overview counts and recent records
+  dashboard.py     overview charts, counts and recent records
+  lists.py         date filtering, saved filters and columns
+  exports.py       export fields and file writers
+  status.py        order status action
+  recycle.py       archive batches and restore checks
+  models.py        personal settings, visits and recycle batches
+  activity.py      staff session and export logging
+  urls.py          staff-only routes
+  views.py         workspace, customer profile, activity and recycle bin
   display.py       shared columns, badges and formatting
   templatetags/    navigation and template helpers
   templates/admin/ page layouts and conversation transcript
@@ -317,8 +362,10 @@ Run the admin, support and API tests offline from the project root with the virt
 These tests use a temporary database and mock provider responses.
 
 ```bash
-DB_ENGINE=django.db.backends.sqlite3 DB_NAME=:memory: ANTHROPIC_API_KEY=offline-test python manage.py test super_admin support.tests ai_employee.tests
+DB_ENGINE=django.db.backends.sqlite3 DB_NAME=:memory: ANTHROPIC_API_KEY=offline-test python manage.py test super_admin support.tests ai_employee.tests ai_employee.test_integrations
 ```
+
+To exercise Silk too, prefix that test command with `DEBUG=True ENABLE_SILK=True`. Keep the explicit test labels because the standalone provider scripts in the project root can make paid API calls.
 
 ```bash
 ruff check .                  # Python lint

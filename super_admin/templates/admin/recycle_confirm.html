@@ -1,0 +1,22 @@
+{% extends "admin/base_site.html" %}
+{% load l10n %}
+{% block content_title %}<h1>Move to recycle bin?</h1>{% endblock %}
+{% block content %}
+<section class="card detail-box">
+  {% if perms_lacking or protected %}
+    <p>You need delete access to all related records to continue.</p>
+  {% else %}
+    <p><strong>{% if object %}{{ object }}{% else %}{{ queryset|length }} selected {{ objects_name }}{% endif %}</strong> and the related records below will disappear from active lists. You can restore them together.</p>
+    <ul>{% for name, count in model_count %}<li>{{ name|capfirst }} · {{ count }}</li>{% endfor %}</ul>
+    <form method="post">{% csrf_token %}
+      {% if queryset %}
+        {% for obj in queryset %}<input type="hidden" name="{{ action_checkbox_name }}" value="{{ obj.pk|unlocalize }}">{% endfor %}
+        <input type="hidden" name="action" value="delete_selected">
+      {% endif %}
+      <input type="hidden" name="post" value="yes">
+      <button class="primary" type="submit">Move to recycle bin</button>
+      <a class="reset" href="{% if object %}../../{% else %}{{ request.get_full_path }}{% endif %}">Cancel</a>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

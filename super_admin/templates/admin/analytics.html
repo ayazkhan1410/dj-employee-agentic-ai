@@ -1,0 +1,25 @@
+{% load desk %}
+{% url 'admin:orders_order_changelist' as orders_url %}
+<div class="queues analytics">
+  <section class="card">
+    <div class="card-heading"><h2>Order volume</h2><span>Last 7 days</span></div>
+    <p><strong>{{ stats.weekly }} order{{ stats.weekly|pluralize }}</strong> · {{ stats.value|dollars }} excluding cancellations</p>
+    <div class="daily-chart">
+      {% for day, count, height in stats.days %}
+        <a href="{{ orders_url }}?start={{ day|date:'Y-m-d' }}&amp;end={{ day|date:'Y-m-d' }}" aria-label="{{ day|date:'M j' }}, {{ count }} orders">
+          <strong>{{ count }}</strong>
+          <svg viewBox="0 0 40 100" aria-hidden="true"><rect x="3" y="0" width="34" height="{{ height }}" rx="4"/></svg>
+          <span>{{ day|date:"D" }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-heading"><h2>Order status</h2><span>All time</span></div>
+    <div class="status-chart">
+      {% for key, label, count in stats.statuses %}
+        <a href="{{ orders_url }}?status__exact={{ key }}"><span>{{ label }}</span><progress max="{{ stats.total }}" value="{{ count }}" aria-label="{{ label }}"></progress><strong>{{ count }}</strong></a>
+      {% endfor %}
+    </div>
+  </section>
+</div>

@@ -3,6 +3,7 @@
   {% include 'admin/brand.html' %}
   <nav aria-label="Admin pages">
     <a href="{% url 'admin:index' %}" {% if request.resolver_match.url_name == 'index' %}aria-current="page"{% endif %}>{% icon 'overview' %}Overview</a>
+    <a href="{% url 'super_admin:workspace' %}" {% if request.resolver_match.url_name == 'workspace' %}aria-current="page"{% endif %}>{% icon 'bookmark' %}My workspace</a>
     {% for section, models in sections.items %}
       <h2>{{ section }}</h2>
       {% for model in models %}
@@ -11,6 +12,12 @@
         </a>
       {% endfor %}
     {% endfor %}
+    <a href="{% url 'super_admin:recycle' %}" {% if request.resolver_match.url_name == 'recycle' %}aria-current="page"{% endif %}>{% icon 'bin' %}Recycle bin</a>
+    {% if user.is_superuser %}<a href="{% url 'super_admin:activity' %}" {% if request.resolver_match.url_name == 'activity' %}aria-current="page"{% endif %}>{% icon 'clock' %}Admin activity</a>{% endif %}
+    {% if user.is_superuser %}
+      {% url "silk:summary" as profiler_url %}
+      {% if profiler_url %}<a href="{{ profiler_url }}">{% icon 'agentlog' %}SQL profiler</a>{% endif %}
+    {% endif %}
   </nav>
   <a class="docs" href="{% url 'swagger-ui' %}" target="_blank" rel="noopener">{% icon 'book' %}API documentation {% icon 'out' %}</a>
 </aside>

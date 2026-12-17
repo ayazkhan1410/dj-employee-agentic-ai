@@ -1,17 +1,40 @@
 from django.contrib import admin
+from django.contrib.auth.admin import GroupAdmin as DjangoGroupAdmin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Group, User
+from django.urls import reverse
+from django.utils.html import format_html
 
 from super_admin.display import badge, identity, local_date
+from super_admin.lists import AdminToolsMixin
 
-admin.site.unregister(User)
+admin.site.unregister([User, Group])
+
+
+class AccountTools(AdminToolsMixin):
+    def has_delete_permission(self, request, obj=None):
+        # Account deletion could permanently cascade through the entire customer history.
+        return False
+
+
+@admin.register(Group)
+class GroupAdmin(AccountTools, DjangoGroupAdmin):
+    range_field = None
+    list_display = ("name", "id")
 
 
 @admin.register(User)
-class UserAdmin(DjangoUserAdmin):
-    list_display = ("id", "person", "username", "access", "state", "joined")
+class UserAdmin(AccountTools, DjangoUserAdmin):
+    range_field = "date_joined"
+    list_display = ("id", "person", "username", "access", "state", "joined", "profile_link")
     list_display_links = ("id", "person")
     list_per_page = 20
+
+    @admin.display(description="Customer 360°")
+    def profile_link(self, obj):
+        return format_html(
+            '<a href="{}">View profile</a>', reverse("super_admin:customer", args=[obj.pk])
+        )
 
     @admin.display(description="User", ordering="first_name")
     def person(self, obj):

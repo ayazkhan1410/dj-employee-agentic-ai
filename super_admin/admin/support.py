@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.db.models import Count, Max
+from django.db.models import Count, Max, Q
 from django.utils import timezone
 
 from super_admin.display import RecordAdmin, badge, preview
@@ -31,12 +31,14 @@ class ConversationAdmin(RecordAdmin):
     def get_queryset(self, request):
         qs = super().get_queryset(request)
         if self.can_read_messages(request):
+            active = Q(messages__archive_id__isnull=True)
             return qs.annotate(
-                total_messages=Count("messages"), last_message=Max("messages__created_at")
+                total_messages=Count("messages", filter=active),
+                last_message=Max("messages__created_at", filter=active),
             )
         return qs
 
-    def get_list_display(self, request):
+    def available_columns(self, request):
         if self.can_read_messages(request):
             return self.list_display
         return ("subject", "customer", "order_number", "created")

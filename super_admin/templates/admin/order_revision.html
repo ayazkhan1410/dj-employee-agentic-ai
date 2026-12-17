@@ -1,0 +1,19 @@
+{% extends "admin/base_site.html" %}
+{% load desk %}
+{% block content_title %}<h1>Order #{{ original.pk }} · Revision {{ version_id }}</h1>{% endblock %}
+{% block object-tools %}<a href="{{ history_url }}" class="primary">All revisions</a>{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="card-heading"><h2>Order snapshot</h2>
+    {% if original.archive_id %}<span class="badge">Archived</span>{% else %}{% badge original.status original.get_status_display %}{% endif %}
+  </div>
+  <div class="queue-row">Customer<span>{{ original.user|person }}</span></div>
+  <div class="queue-row">Total {{ original.total_amount|dollars }}</div>
+  <div class="queue-row">Status <span>{{ original.get_status_display }}</span></div>
+  <div class="queue-row">Carrier <span>{{ original.get_carrier_display|default:"—" }}</span></div>
+  <div class="queue-row">Tracking number <span>{{ original.tracking_number|default:"—" }}</span></div>
+  <div class="queue-row">Shipping address <span>{{ original.shipping_address|default:"—" }}</span></div>
+  <div class="queue-row">Phone <span>{{ original.customer_phone|default:"—" }}</span></div>
+  <div class="queue-row">Last updated <time>{{ original.updated_at|date:"M j, Y H:i" }}</time></div>
+</section>
+{% endblock %}

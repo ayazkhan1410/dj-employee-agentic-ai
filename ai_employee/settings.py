@@ -33,6 +33,9 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework_simplejwt",
     "drf_spectacular",
+    "axes",
+    "health_check",
+    "simple_history",
     "accounts",
     "orders",
     "support",
@@ -49,9 +52,42 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "simple_history.middleware.HistoryRequestMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "axes.middleware.AxesMiddleware",
 ]
+
+AUTHENTICATION_BACKENDS = [
+    "axes.backends.AxesStandaloneBackend",
+    "accounts.backends.BrightcartBackend",
+]
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+AXES_LOCKOUT_CALLABLE = "accounts.backends.lockout_response"
+AXES_HTTP_RESPONSE_CODE = 429
+
+HEALTH_CHECK_AUTH_TOKEN = config("HEALTH_CHECK_AUTH_TOKEN", default="")
+SIMPLE_HISTORY_REVERT_DISABLED = True
+
+# Restrict SQL capture to the local order list. Keep credentials and chats out.
+ENABLE_SILK = DEBUG and config("ENABLE_SILK", default=False, cast=bool)
+if ENABLE_SILK:
+    INSTALLED_APPS.append("silk")
+    MIDDLEWARE.insert(1, "silk.middleware.SilkyMiddleware")
+    LOGIN_URL = "admin:login"
+    SILKY_AUTHENTICATION = True
+    SILKY_AUTHORISATION = True
+    SILKY_MAX_RECORDED_REQUESTS = 100
+    SILKY_MAX_REQUEST_BODY_SIZE = 0
+    SILKY_MAX_RESPONSE_BODY_SIZE = 0
+
+    def SILKY_PERMISSIONS(user):
+        return user.is_superuser
+
+    def SILKY_INTERCEPT_FUNC(request):
+        return request.method == "GET" and request.path_info == "/admin/orders/order/"
 
 
 # -------------------------

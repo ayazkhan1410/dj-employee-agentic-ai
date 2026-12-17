@@ -5,6 +5,9 @@ from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.text import Truncator
 
+from .lists import AdminToolsMixin
+from .recycle import RecycleMixin
+
 
 def badge(value, label):
     return format_html('<span class="badge state-{}">{}</span>', value, label)
@@ -40,7 +43,7 @@ def money(amount):
     return format_html('<span class="money">${}</span>', f"{amount:,.2f}")
 
 
-class RecordAdmin(admin.ModelAdmin):
+class RecordAdmin(RecycleMixin, AdminToolsMixin, admin.ModelAdmin):
     list_per_page = 20
     ordering = ("-created_at",)
     readonly_fields = ("created_at", "updated_at")

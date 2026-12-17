@@ -1,0 +1,32 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div class="queues">
+  <section class="card">
+    <div class="card-heading"><h2>Saved filters</h2></div>
+    {% for item in filters %}
+      <div class="queue-row">
+        <a href="{{ item.url }}">{{ item.name }}<small>{{ item.collection|capfirst }}</small></a>
+        <form method="post" action="{% url 'super_admin:remove_filter' item.pk %}">{% csrf_token %}<button type="submit" class="quiet-action">Remove</button></form>
+      </div>
+    {% empty %}<p class="empty">Save a filter from a record list to see it here.</p>{% endfor %}
+  </section>
+  <section class="card">
+    <div class="card-heading"><h2>Bookmarks</h2></div>
+    {% for item in pins %}
+      <div class="queue-row">
+        {% if item.url %}<a href="{{ item.url }}">{{ item.title }}<small>{{ item.kind|capfirst }}</small></a>{% else %}Record unavailable{% endif %}
+        <form method="post" action="{% url 'super_admin:bookmark' item.pk %}">{% csrf_token %}
+          <input type="hidden" name="workspace" value="1"><button class="quiet-action" name="pin" value="0" type="submit">Remove</button>
+        </form>
+      </div>
+    {% empty %}<p class="empty">Open a record and choose Bookmark to keep it here.</p>{% endfor %}
+    {% include "admin/pager.html" with results=pins %}
+  </section>
+</div>
+<section class="card">
+  <div class="card-heading"><h2>Recently viewed</h2></div>
+  {% for item in recent %}
+    {% if item.url %}<a href="{{ item.url }}" class="queue-row"><span>{{ item.title }}<small>{{ item.kind|capfirst }}</small></span><time>{{ item.viewed_at|date:"M j, H:i" }}</time></a>{% endif %}
+  {% empty %}<p class="empty">Your 20 most recent records will appear here.</p>{% endfor %}
+</section>
+{% endblock %}

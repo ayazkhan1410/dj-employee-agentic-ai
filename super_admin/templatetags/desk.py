@@ -15,11 +15,14 @@ SECTIONS = {
     "Commerce": ("order", "orderitem", "refundrequest", "product", "category"),
     "Support": ("conversation", "message", "agentlog"),
     "Administration": ("user", "group"),
+    "Login security": ("accessattempt", "accesslog", "accessfailurelog"),
 }
 
 
 @register.simple_tag
 def icon(name):
+    if name in SECTIONS["Login security"]:
+        name = "group"
     return format_html(
         '<svg class="ico" aria-hidden="true"><use href="{}#{}"></use></svg>',
         static("super_admin/icons.svg"),
@@ -55,4 +58,6 @@ def overview(context):
 
 @register.simple_tag
 def reset_url(cl):
-    return cl.get_query_string(new_params={}, remove=["q", *cl.get_filters_params()])
+    return cl.get_query_string(
+        new_params={}, remove=["q", "start", "end", *cl.get_filters_params()]
+    )

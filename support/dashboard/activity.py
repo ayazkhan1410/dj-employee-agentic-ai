@@ -2,7 +2,7 @@ import re
 from collections import Counter
 from datetime import datetime, time, timedelta
 
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from orders.utils.choices import Event
@@ -122,7 +122,7 @@ def build_agent_logs_dashboard(user, query_params=None) -> dict:
 
     conversation_qs = (
         Conversation.objects.filter(user=user)
-        .annotate(log_count=Count("agent_logs"))
+        .annotate(log_count=Count("agent_logs", filter=Q(agent_logs__archive_id__isnull=True)))
         .filter(log_count__gt=0)
     )
     conversation_count = conversation_qs.count()

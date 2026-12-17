@@ -59,6 +59,9 @@ class SignupView(generics.CreateAPIView):
     examples=[OpenApiExample("Example login", value=EXAMPLE_CREDENTIALS, request_only=True)],
     responses={
         200: LoginResponseSerializer,
+        429: OpenApiResponse(
+            DetailErrorSerializer, "Too many failed attempts. Retry after 15 minutes."
+        ),
         400: OpenApiResponse(OpenApiTypes.OBJECT, "Invalid credentials or missing fields."),
     },
 ))

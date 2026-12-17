@@ -1,5 +1,7 @@
+from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.signals import user_logged_in
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -43,18 +45,16 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         email = attrs.get("email", "").strip().lower()
         password = attrs.get("password")
-        try:
-            user = User.objects.get(email__iexact=email)
-        except User.DoesNotExist as exc:
-            raise serializers.ValidationError(
-                {"detail": "No active account found with the given credentials."}
-            ) from exc
-        if not user.check_password(password) or not user.is_active:
+        # Axes middleware reads lockout flags on Django's underlying HttpRequest.
+        request = self.context["request"]._request
+        user = authenticate(request, username=email, password=password, by_email=True)
+        if user is None:
             raise serializers.ValidationError(
                 {"detail": "No active account found with the given credentials."}
             )
 
         refresh = self.get_token(user)
+        user_logged_in.send(sender=type(user), request=request, user=user)
         return {
             "refresh": str(refresh),
             "access": str(refresh.access_token),

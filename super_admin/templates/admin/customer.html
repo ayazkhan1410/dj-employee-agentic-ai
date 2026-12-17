@@ -1,0 +1,38 @@
+{% extends "admin/base_site.html" %}
+{% load desk %}
+{% block object-tools %}<a class="primary" href="{% url 'admin:auth_user_change' customer.pk %}">Account details</a>{% endblock %}
+{% block content %}
+<section class="card customer-head">
+  <div class="card-heading">{{ customer|person }}<span>Joined {{ customer.date_joined|date:"M j, Y" }}</span></div>
+  {% if orders != None %}<div class="queue-row">Order value excluding cancellations {{ value|dollars }}</div>{% endif %}
+</section>
+<div class="queues customer-grid">
+  {% if orders != None %}
+  <section class="card">
+    <div class="card-heading"><h2>Orders</h2>{{ orders.paginator.count }}</div>
+    {% for order in orders %}
+      <a class="queue-row" href="{% url 'admin:orders_order_change' order.pk %}"><span>#{{ order.pk }} · {{ order.total_amount|dollars }}<small>{{ order.created_at|date:"M j, Y" }}</small></span>{% badge order.status order.get_status_display %}</a>
+    {% empty %}<p class="empty">No orders yet.</p>{% endfor %}
+    {% if orders.has_other_pages %}<nav class="queue-row">{% if orders.has_previous %}<a href="{% querystring orders=orders.previous_page_number %}">Previous</a>{% endif %}{{ orders.number }} / {{ orders.paginator.num_pages }}{% if orders.has_next %}<a href="{% querystring orders=orders.next_page_number %}">Next</a>{% endif %}</nav>{% endif %}
+  </section>
+  {% endif %}
+  {% if refunds != None %}
+  <section class="card">
+    <div class="card-heading"><h2>Refunds</h2>{{ refunds.paginator.count }}</div>
+    {% for item in refunds %}
+      <a class="queue-row" href="{% url 'admin:orders_refundrequest_change' item.pk %}"><span>Order #{{ item.order_id }}<small>{{ item.reason|default:"No reason provided" }}</small></span>{% badge item.status item.get_status_display %}</a>
+    {% empty %}<p class="empty">No refund requests.</p>{% endfor %}
+    {% if refunds.has_other_pages %}<nav class="queue-row">{% if refunds.has_previous %}<a href="{% querystring refunds=refunds.previous_page_number %}">Previous</a>{% endif %}{{ refunds.number }} / {{ refunds.paginator.num_pages }}{% if refunds.has_next %}<a href="{% querystring refunds=refunds.next_page_number %}">Next</a>{% endif %}</nav>{% endif %}
+  </section>
+  {% endif %}
+  {% if chats != None %}
+  <section class="card">
+    <div class="card-heading"><h2>Conversations</h2>{{ chats.paginator.count }}</div>
+    {% for item in chats %}
+      <a class="queue-row" href="{% url 'admin:support_conversation_change' item.pk %}"><span>{{ item.title|default:"Untitled conversation"|truncatechars:65 }}<small>{{ item.created_at|date:"M j, Y" }}{% if item.order_id %} · Order #{{ item.order_id }}{% endif %}</small></span>{% icon "next" %}</a>
+    {% empty %}<p class="empty">No conversations.</p>{% endfor %}
+    {% if chats.has_other_pages %}<nav class="queue-row">{% if chats.has_previous %}<a href="{% querystring chats=chats.previous_page_number %}">Previous</a>{% endif %}{{ chats.number }} / {{ chats.paginator.num_pages }}{% if chats.has_next %}<a href="{% querystring chats=chats.next_page_number %}">Next</a>{% endif %}</nav>{% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

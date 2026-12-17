@@ -1,0 +1,7 @@
+{% if results.has_other_pages %}
+<nav class="queue-row pager" aria-label="{{ section|default:'Results' }} pages">
+  {% if results.has_previous %}<a href="{% querystring page=results.previous_page_number %}">Previous</a>{% endif %}
+  <span>Page {{ results.number }} of {{ results.paginator.num_pages }}</span>
+  {% if results.has_next %}<a href="{% querystring page=results.next_page_number %}">Next</a>{% endif %}
+</nav>
+{% endif %}

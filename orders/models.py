@@ -1,10 +1,21 @@
 from django.contrib.auth.models import User
 from django.db import models
+from simple_history.models import HistoricalRecords
 
 from orders.utils.choices import Carrier, OrderStatus, RefundStatus
 
 
+class ActiveManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(archive_id__isnull=True)
+
+
 class TimeStampedModel(models.Model):
+    # A shared UUID identifies exactly which related rows belong to one restore.
+    archive_id = models.UUIDField(null=True, editable=False, db_index=True)
+    objects = ActiveManager()
+    all_objects = models.Manager()
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -41,6 +52,7 @@ class Product(TimeStampedModel):
 
 
 class Order(TimeStampedModel):
+    history = HistoricalRecords()
     user = models.ForeignKey(
         User, on_delete=models.CASCADE,
         related_name="orders"
