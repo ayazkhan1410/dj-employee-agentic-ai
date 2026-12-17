@@ -16,6 +16,28 @@ from support.utils.tools import get_user_refund_risk
 
 
 class RiskAgentTests(SimpleTestCase):
+    def test_support_calls_manager_directly_with_authenticated_user(self):
+        call = SimpleNamespace(
+            type="tool_use", name="escalate_to_manager", id="m",
+            input={"case_summary": "Damaged parcel", "user_id": 999},
+        )
+        turns = [
+            SimpleNamespace(stop_reason="tool_use", content=[call]),
+            SimpleNamespace(
+                stop_reason="end_turn", content=[SimpleNamespace(type="text", text="OK")]
+            ),
+        ]
+        with (
+            patch.object(Conversation.objects, "get") as get_conversation,
+            patch.object(agent_v2.client.messages, "create", side_effect=turns),
+            patch.object(agent_v2, "manager_support_agent_v2", return_value="Approve") as manager,
+        ):
+            get_conversation.return_value.pk = 1
+            get_conversation.return_value.messages.order_by.return_value = []
+            self.assertEqual(agent_v2.support_agent_v2(1, 2, 7), "OK")
+        manager.assert_called_once_with("Damaged parcel", 7, 1)
+
+
     def test_manager_calls_risk_directly_with_authenticated_user(self):
         call = SimpleNamespace(
             type="tool_use", name="escalate_to_risk", id="r", input={"user_id": 99}
@@ -26,12 +48,17 @@ class RiskAgentTests(SimpleTestCase):
             SimpleNamespace(stop_reason="end_turn", content=[decision]),
         ]
         with (
+            patch.object(Conversation.objects, "get") as get_conversation,
+            patch.object(agent_v2, "AgentLog"),
             patch.object(agent_v2.client.messages, "create", side_effect=turns) as create,
             patch.object(agent_v2, "risk_support_agent_v2", return_value="Risk level: LOW") as risk,
         ):
-            result = agent_v2.manager_support_agent_v2("Check the claims", user_id=7)
+            get_conversation.return_value.pk = 1
+            result = agent_v2.manager_support_agent_v2(
+                "Check the claims", user_id=7, conversation_id=1,
+            )
 
-        risk.assert_called_once_with(7)
+        risk.assert_called_once_with(7, 1)
         self.assertEqual(result, decision.text)
         self.assertEqual(
             create.call_args.kwargs["messages"][-1]["content"],
@@ -44,10 +71,13 @@ class RiskAgentTests(SimpleTestCase):
             content=[SimpleNamespace(type="text", text="Risk level: HIGH")],
         )
         with (
+            patch.object(Conversation.objects, "get"),
             patch.object(agent_v2.client.messages, "create", return_value=response) as create,
             patch.object(agent_v2.traceback, "print_exc") as log_exception,
         ):
-            self.assertEqual(agent_v2.risk_support_agent_v2(7), agent_v2.RISK_FALLBACK)
+            self.assertEqual(
+                agent_v2.risk_support_agent_v2(7, 1), agent_v2.RISK_FALLBACK,
+            )
 
         create.assert_called_once()
         self.assertEqual(create.call_args.kwargs["max_tokens"], 2048)

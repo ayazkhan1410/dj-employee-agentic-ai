@@ -117,7 +117,7 @@ to the order chat endpoint. Each live chat can make several billable model calls
 |---|---|
 | [Agent loops](support/utils/agent_v2.py) | `support_agent_v2`, `manager_support_agent_v2` and `risk_support_agent_v2` each send tool results back to Claude until it replies or reaches the round limit. |
 | [Tool definitions](support/utils/agent_tools.py) | Each role gets its own list of tools and input schemas. |
-| [Tool dispatcher](support/utils/execute_tool.py) | Support passes the manager function as `run_manager`. When the Manager asks for Risk, the dispatcher calls `risk_support_agent_v2(user_id)` directly. |
+| [Tool dispatcher](support/utils/execute_tool.py) | Claude chooses a tool. Each agent calls `execute_tool(block.name, block.input)` directly. The application supplies the signed-in customer ID for refunds and escalations. |
 | [Database lookups](support/utils/tools.py) | The risk profile counts requests by status and within 90 days. The percentage counts distinct orders with any request, including rejected and pending requests. |
 | [Support](support/prompts/system_prompt.md), [Manager](support/prompts/manager_prompt.md) and [Risk](support/prompts/risk_prompt.md) | The prompts define the customer-facing reply, refund policy and risk criteria. Restart the backend after editing them. |
 

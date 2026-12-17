@@ -133,7 +133,8 @@ def support_agent_tool(conversation_id, order_id, user_id):
                 if name == "escalate_to_manager":
                     result = manager_support_tool(args["case_summary"], user_id)
                 else:
-                    result = execute_tool(name, args, user_id=user_id)
+                    args["user_id"] = user_id
+                    result = execute_tool(name, args)
                 log.tool_returned(name, result)
                 messages.append(tool_result(call, result))
             log.feeding_tool_results()

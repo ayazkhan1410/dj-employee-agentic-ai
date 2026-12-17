@@ -78,6 +78,8 @@ class ChatSupportAPIView(APIView):
 
 
 class ChatSupportOrderDetailAPIView(APIView):
+    permission_classes = (IsAuthenticated,)
+
 
     @extend_schema(
         tags=["Support"],

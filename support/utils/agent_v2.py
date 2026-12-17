@@ -4,7 +4,9 @@ from pathlib import Path
 from anthropic import Anthropic
 from decouple import config
 
+from orders.utils.choices import Event
 from support.models import Conversation
+from support.utils.agent_logs_v2 import AgentLog
 from support.utils.agent_tools import MANAGER_TOOLS, RISK_TOOLS, SUPPORT_TOOLS
 from support.utils.execute_tool import execute_tool
 
@@ -40,6 +42,7 @@ RISK_FALLBACK = "The risk analyst could not return a verdict."
 
 # agent loop --> while loop that loops until task is done
 def support_agent_v2(conversation_id, order_id, user_id):
+    conversation = None
     try:
         conversation_messages = []
 
@@ -65,11 +68,24 @@ def support_agent_v2(conversation_id, order_id, user_id):
             )
 
             if response.stop_reason == "end_turn":
-                return "\n".join(
+                reply = "\n".join(
                     block.text
                     for block in response.content
                     if block.type == "text"
                 )
+                reply_words = reply.split()
+                reply_preview = " ".join(reply_words[:200])
+                if len(reply_words) > 200:
+                    reply_preview += "..."
+                AgentLog(
+                    conversation=conversation,
+                    event_type=Event.FINAL,
+                    content=(
+                        "Support agent replied with no tool call. "
+                        f"Reply: {reply_preview}"
+                    ),
+                )
+                return reply
 
             if response.stop_reason != "tool_use":
                 raise RuntimeError(
@@ -80,11 +96,33 @@ def support_agent_v2(conversation_id, order_id, user_id):
 
             for block in response.content:
                 if block.type == "tool_use":
-                    result = execute_tool(
-                        block.name,
-                        block.input,
-                        user_id=user_id,
-                        run_manager=manager_support_agent_v2,
+                    # Use the signed-in customer's ID even if Claude omits it or supplies another.
+                    block.input["user_id"] = user_id
+                    block.input["conversation_id"] = conversation.pk
+
+                    # Before tool calling log
+                    AgentLog(
+                        conversation=conversation,
+                        event_type=Event.TOOL_CALL,
+                        content=(
+                            f"Support agent is calling {block.name} "
+                            f"with {block.input}."
+                        ),
+                    )
+                    result = execute_tool(block.name, block.input)
+                    result_words = str(result).split()
+                    result_preview = " ".join(result_words[:200])
+                    if len(result_words) > 200:
+                        result_preview += "..."
+
+                    # After tool calling log
+                    AgentLog(
+                        conversation=conversation,
+                        event_type=Event.TOOL_RESULT,
+                        content=(
+                            f"{block.name} finished. "
+                            f"Result: {result_preview}"
+                        ),
                     )
 
                     tool_results.append({
@@ -105,13 +143,27 @@ def support_agent_v2(conversation_id, order_id, user_id):
     except Exception as e:
         traceback.print_exc()
         print("ERROR IN SUPPORT AGENT ==========", str(e))
+        error_words = str(e).split()
+        error_preview = " ".join(error_words[:200])
+        if len(error_words) > 200:
+            error_preview += "..."
+        AgentLog(
+            conversation=conversation,
+            event_type=Event.SUPPORT,
+            content=(
+                f"Support agent failed for order {order_id}, "
+                f"user {user_id}. Error: {error_preview}"
+            ),
+        )
         # Never show raw errors to the customer
         return FALLBACK_REPLY
 
 
 # manager loop --> while loop that loops until task is done
-def manager_support_agent_v2(case_summary, user_id):
+def manager_support_agent_v2(case_summary, user_id, conversation_id):
+    conversation = None
     try:
+        conversation = Conversation.objects.get(id=conversation_id)
         manager_messages = []
 
         manager_messages = [{
@@ -129,11 +181,24 @@ def manager_support_agent_v2(case_summary, user_id):
             )
 
             if response.stop_reason == "end_turn":
-                return "\n".join(
+                reply = "\n".join(
                     block.text
                     for block in response.content
                     if block.type == "text"
                 )
+                reply_words = reply.split()
+                reply_preview = " ".join(reply_words[:200])
+                if len(reply_words) > 200:
+                    reply_preview += "..."
+                AgentLog(
+                    conversation=conversation,
+                    event_type=Event.FINAL,
+                    content=(
+                        "Manager agent replied with no tool call. "
+                        f"Reply: {reply_preview}"
+                    ),
+                )
+                return reply
 
             if response.stop_reason != "tool_use":
                 raise RuntimeError(
@@ -144,8 +209,28 @@ def manager_support_agent_v2(case_summary, user_id):
 
             for block in response.content:
                 if block.type == "tool_use":
-                    result = execute_tool(
-                        block.name, block.input, user_id=user_id
+                    block.input["user_id"] = user_id
+                    block.input["conversation_id"] = conversation.pk
+                    AgentLog(
+                        conversation=conversation,
+                        event_type=Event.TOOL_CALL,
+                        content=(
+                            f"Manager agent is calling {block.name} "
+                            f"for user {user_id} with {block.input}."
+                        ),
+                    )
+                    result = execute_tool(block.name, block.input)
+                    result_words = str(result).split()
+                    result_preview = " ".join(result_words[:200])
+                    if len(result_words) > 200:
+                        result_preview += "..."
+                    AgentLog(
+                        conversation=conversation,
+                        event_type=Event.TOOL_RESULT,
+                        content=(
+                            f"{block.name} finished for the manager. "
+                            f"Result: {result_preview}"
+                        ),
                     )
 
                     tool_results.append({
@@ -166,12 +251,27 @@ def manager_support_agent_v2(case_summary, user_id):
     except Exception as e:
         traceback.print_exc()
         print("ERROR IN MANAGER AGENT ==========", str(e))
+        error_words = str(e).split()
+        error_preview = " ".join(error_words[:200])
+        if len(error_words) > 200:
+            error_preview += "..."
+        AgentLog(
+            conversation=conversation,
+            event_type=Event.MANAGER,
+            content=(
+                f"Manager agent failed for user {user_id}. "
+                f"Error: {error_preview}"
+            ),
+        )
         return MANAGER_FALLBACK
 
 
-def risk_support_agent_v2(user_id):
+def risk_support_agent_v2(user_id, conversation_id):
+    conversation = None
+
     try:
         risk_agent_messages = []
+        conversation = Conversation.objects.get(id=conversation_id)
 
         risk_agent_messages = [{
             "role": "user",
@@ -200,11 +300,24 @@ def risk_support_agent_v2(user_id):
                 return RISK_FALLBACK
 
             if response.stop_reason == "end_turn":
-                return "\n".join(
+                reply = "\n".join(
                     block.text
                     for block in response.content
                     if block.type == "text"
                 )
+                reply_words = reply.split()
+                reply_preview = " ".join(reply_words[:200])
+                if len(reply_words) > 200:
+                    reply_preview += "..."
+                AgentLog(
+                    conversation=conversation,
+                    event_type=Event.FINAL,
+                    content=(
+                        "Risk agent replied with no tool call. "
+                        f"Reply: {reply_preview}"
+                    ),
+                )
+                return reply
 
             if response.stop_reason != "tool_use":
                 raise RuntimeError(
@@ -215,7 +328,28 @@ def risk_support_agent_v2(user_id):
 
             for block in response.content:
                 if block.type == "tool_use":
-                    result = execute_tool(block.name, block.input, user_id=user_id)
+                    block.input["user_id"] = user_id
+                    AgentLog(
+                        conversation=conversation,
+                        event_type=Event.TOOL_CALL,
+                        content=(
+                            f"Risk agent is calling {block.name} "
+                            f"for user {user_id} with {block.input}."
+                        ),
+                    )
+                    result = execute_tool(block.name, block.input)
+                    result_words = str(result).split()
+                    result_preview = " ".join(result_words[:200])
+                    if len(result_words) > 200:
+                        result_preview += "..."
+                    AgentLog(
+                        conversation=conversation,
+                        event_type=Event.TOOL_RESULT,
+                        content=(
+                            f"{block.name} finished for the risk agent. "
+                            f"Result: {result_preview}"
+                        ),
+                    )
 
                     tool_results.append({
                         "type": "tool_result",
@@ -235,4 +369,16 @@ def risk_support_agent_v2(user_id):
     except Exception as e:
         traceback.print_exc()
         print("ERROR IN RISK AGENT ==========", str(e))
+        error_words = str(e).split()
+        error_preview = " ".join(error_words[:200])
+        if len(error_words) > 200:
+            error_preview += "..."
+        AgentLog(
+            conversation=conversation,
+            event_type=Event.RISK,
+            content=(
+                f"Risk agent failed for user {user_id}. "
+                f"Error: {error_preview}"
+            ),
+        )
         return RISK_FALLBACK
