@@ -38,6 +38,8 @@ FALLBACK_REPLY = (
 )
 MANAGER_FALLBACK = "The manager could not return a decision."
 RISK_FALLBACK = "The risk analyst could not return a verdict."
+# The manager's hidden reasoning counts toward this; 1024 cut off a real decision.
+MANAGER_MAX_TOKENS = 2048
 
 
 # agent loop --> while loop that loops until task is done
@@ -57,6 +59,21 @@ def support_agent_v2(conversation_id, order_id, user_id):
             f"{SUPPORT_SYSTEM_PROMPT}\n\n"
             f"This conversation is about order {order_id} and user {user_id}. "
         )
+        # Past tool calls are not replayed to Claude, so without this it sees its earlier
+        # "the team denied" replies as unsupported claims and "corrects" them.
+        decisions = []
+        for content in conversation.agent_logs.filter(
+            event_type=Event.TOOL_RESULT,
+            agent_name="support",
+            tool_name="escalate_to_manager",
+        ).order_by("created_at", "id").values_list("content", flat=True):
+            decision = (content or "").split("Result: ", 1)[-1].strip()
+            if decision.startswith("Decision:"):
+                decisions.append(decision)
+        if decisions:
+            system += "\n\nEarlier manager decisions in this chat, oldest first:\n" + "\n".join(
+                f"{number}. {decision}" for number, decision in enumerate(decisions, 1)
+            )
 
         for _ in range(MAX_AGENT_ROUNDS):
             response = client.messages.create(
@@ -69,9 +86,6 @@ def support_agent_v2(conversation_id, order_id, user_id):
 
             input_tokens = response.usage.input_tokens
             output_tokens = response.usage.output_tokens
-
-            print("INPUT TOKENS =======", input_tokens)
-            print("OUTPUT TOKENS ========", output_tokens)
 
             # One Claude response can contain several tool calls. Count its tokens once.
             AgentLog(
@@ -196,7 +210,7 @@ def manager_support_agent_v2(case_summary, user_id, conversation_id):
         for _ in range(MAX_AGENT_ROUNDS):
             response = client.messages.create(
                 model=config("CLAUDE_MODEL_HAIKU"),
-                max_tokens=1024,
+                max_tokens=MANAGER_MAX_TOKENS,
                 system=MANAGER_SYSTEM_PROMPT,
                 tools=MANAGER_TOOLS,
                 messages=manager_messages,

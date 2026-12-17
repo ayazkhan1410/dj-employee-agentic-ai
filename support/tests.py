@@ -10,6 +10,7 @@ from django.utils import timezone
 from orders.models import Order, RefundRequest
 from orders.utils.choices import Event, RefundStatus
 from support.legacy import agent
+from support.models import AgentLog as AgentLogRow
 from support.models import Conversation, Message
 from support.utils import agent_v2
 from support.utils.tools import get_user_refund_risk
@@ -253,3 +254,36 @@ class ChatCompletionTests(TestCase):
         self.assertEqual(post.call_count, 2)
         self.assertEqual(post.call_args.args[0], "https://router.invalid/chat/completions")
         self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], 2048)
+
+
+class EarlierDecisionTests(TestCase):
+    """Past tool calls are not replayed to Claude, so earlier decisions must be passed explicitly."""
+
+    @classmethod
+    def setUpTestData(cls):
+        user = User.objects.create_user(pk=7, username="decision-customer")
+        cls.conversation = Conversation.objects.create(pk=1, user=user)
+        Message.objects.create(conversation=cls.conversation, role="user", content="how to get refund")
+        for result in (
+            "Decision: Deny refund\nReason: Repeated pattern of similar claims.",
+            "The manager could not return a decision.",
+        ):
+            AgentLogRow.objects.create(
+                conversation=cls.conversation, event_type=Event.TOOL_RESULT, agent_name="support",
+                tool_name="escalate_to_manager", content=f"escalate_to_manager finished. Result: {result}",
+            )
+
+    def test_support_prompt_lists_earlier_manager_decisions(self):
+        reply = claude_response("end_turn", [SimpleNamespace(type="text", text="Denied")], 10, 5)
+        with patch.object(agent_v2.client.messages, "create", return_value=reply) as create:
+            agent_v2.support_agent_v2(1, 2, 7)
+        system = create.call_args.kwargs["system"]
+        self.assertIn("Decision: Deny refund", system)
+        self.assertNotIn("could not return a decision", system)
+
+    def test_manager_has_room_to_finish_its_decision(self):
+        reply = claude_response("end_turn", [SimpleNamespace(type="text", text="Decision: Deny refund")], 10, 5)
+        with patch.object(agent_v2.client.messages, "create", return_value=reply) as create:
+            agent_v2.manager_support_agent_v2("case", 7, 1)
+        self.assertEqual(create.call_args.kwargs["max_tokens"], agent_v2.MANAGER_MAX_TOKENS)
+        self.assertGreaterEqual(agent_v2.MANAGER_MAX_TOKENS, 4096)

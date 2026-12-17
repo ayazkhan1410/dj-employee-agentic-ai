@@ -183,9 +183,26 @@
 .agent-tag.manager { color: var(--activity-green); background: color-mix(in srgb, currentColor 10%, transparent); }
 .agent-tag.risk { background: color-mix(in srgb, var(--label) 19%, transparent); }
 .activity-timeline code, .activity-timeline div span { margin-left: 12px; color: var(--ink-2); overflow-wrap: anywhere; }
+.event-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 10px;
+  vertical-align: middle;
+  border-radius: 50%;
+  color: var(--ink-2);
+  background: var(--surface-2);
+}
+.event-icon.support { color: var(--activity-blue); background: color-mix(in srgb, var(--activity-blue) 12%, transparent); }
+.event-icon.manager { color: var(--activity-green); background: color-mix(in srgb, var(--activity-green) 12%, transparent); }
+.event-icon.risk { color: var(--ink); background: color-mix(in srgb, var(--label) 30%, transparent); }
 .activity-timeline summary { cursor: pointer; margin-top: 6px; color: var(--ink-2); }
 .activity-timeline pre { padding: 12px; background: var(--surface-2); border-radius: 8px; }
-.activity-message { padding: 20px 24px; }
+.activity-message { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; padding: 20px 24px; }
+.activity-message.assistant { background: color-mix(in srgb, var(--label) 7%, transparent); }
+.message-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.activity-message.assistant .message-icon { background: var(--label); color: #1c1f24; box-shadow: none; }
 .activity-message time { margin-left: 16px; }
 .activity-message p, .activity-timeline pre, .activity .feed p { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 

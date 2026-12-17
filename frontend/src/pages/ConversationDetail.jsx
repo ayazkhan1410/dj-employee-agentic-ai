@@ -18,6 +18,26 @@ const events = {
   final: 'Agent replies', support: 'Support events', manager: 'Manager events', risk: 'Risk events',
 }
 
+const eventIcons = {
+  tool_call: <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4 2.6-2.6Z" />,
+  tool_result: <><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16 9.5" /></>,
+  token_usage: <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />,
+  final: <path d="m21 3-9.5 9.5M21 3l-6.5 18-3-8.5L3 9.5 21 3Z" />,
+  support: <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />,
+  manager: <><circle cx="9" cy="8" r="4" /><path d="M2 21c0-4 3-6.5 7-6.5M15 17l2 2 4-4.5" /></>,
+  risk: <path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3Zm0 6v4m0 3h.01" />,
+}
+
+function EventIcon({ type, agent }) {
+  return (
+    <i className={`event-icon ${agent}`} aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        {eventIcons[type] || eventIcons.support}
+      </svg>
+    </i>
+  )
+}
+
 function Timeline({ logs, loaded, raw }) {
   if (!logs.length) return <p className="activity-empty">{loaded ? 'No matching events.' : 'Loading…'}</p>
   return (
@@ -27,6 +47,7 @@ function Timeline({ logs, loaded, raw }) {
           <time dateTime={log.created_at}>{timestamp.format(new Date(log.created_at))}</time>
           <span className={`agent-tag ${log.agent}`}>{log.agent}</span>
           <div>
+            <EventIcon type={log.event_type} agent={log.agent} />
             <strong>{log.event_label}</strong>
             {log.tool_name && <code>{log.tool_name}</code>}
             {log.event_type === 'token_usage' && <span> {log.input_tokens.toLocaleString()} input · {log.output_tokens.toLocaleString()} output</span>}
@@ -135,10 +156,23 @@ function Conversation({ id }) {
           </div>
           {messages ? (
             list.items.length ? list.items.map(message => (
-              <article key={message.id} className="activity-message">
-                <strong>{message.role === 'user' ? 'Customer' : 'Assistant'}</strong>
-                <time dateTime={message.created_at}>{dateTime(message.created_at)}</time>
-                <p>{message.content}</p>
+              <article key={message.id} className={`activity-message ${message.role === 'user' ? 'customer' : 'assistant'}`}>
+                <span className="message-icon" aria-hidden="true">
+                  {message.role === 'user' ? (
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" /><path d="M9 11h.01M12 11h.01M15 11h.01" />
+                    </svg>
+                  )}
+                </span>
+                <div>
+                  <strong>{message.role === 'user' ? 'Customer' : 'Assistant'}</strong>
+                  <time dateTime={message.created_at}>{dateTime(message.created_at)}</time>
+                  <p>{message.content}</p>
+                </div>
               </article>
             )) : <p className="activity-empty">{list.ready ? 'No messages yet.' : 'Loading…'}</p>
           ) : <Timeline logs={list.items} loaded={list.ready} raw={tab === 'Raw logs' && data.can_view_raw} />}
