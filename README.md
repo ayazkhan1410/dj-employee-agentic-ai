@@ -8,17 +8,17 @@ Brightcart is a learning project for building an AI customer support team with D
 
 ## Screenshots
 
-From the running app with the built-in demo data (`seed_demo`).
+From the running app. The first six use the built-in demo data (`seed_demo`); the agent logs and conversation screenshots use a test account with one real refund chat and one delivery question.
 
 | Overview | Orders |
 |---|---|
 | ![Overview](project-images/02-overview.jpg) | ![Orders, each status with its drawing](project-images/03-orders.jpg) |
 | **Order detail** | **Agent logs** |
-| ![Order detail](project-images/04-order-detail.jpg) | ![Agent logs dashboard](project-images/05-agent-logs.jpg) |
+| ![Order detail](project-images/04-order-detail.jpg) | ![Agent logs: token usage, tokens by agent and a searchable conversation list](project-images/05-agent-logs.jpg) |
 | **Dark theme** | **Sign in** |
 | ![Dark theme](project-images/06-dark-theme.jpg) | ![Sign in](project-images/01-sign-in.jpg) |
-
-<img src="project-images/07-mobile.jpg" alt="Overview on a phone" width="260">
+| **Conversation detail** | **On a phone** |
+| ![Conversation detail: timeline of agent events, with tokens per conversation](project-images/08-conversation-detail.jpg) | <img src="project-images/07-mobile.jpg" alt="Overview on a phone" width="200"> |
 
 ## Features
 
@@ -32,8 +32,8 @@ From the running app with the built-in demo data (`seed_demo`).
 
 **For whoever runs support**
 
-- Agent logs dashboard: totals per event type, activity over the last 7 days, event mix, tools used, busiest conversations and a step-by-step feed
-- Click a number, a day, an event type or a conversation to filter the feed; live refresh every 12 seconds, which can be paused
+- Agent logs: token usage over the last 7 days and per agent, plus a searchable conversation list (filter by text, order and dates; sort by date or tokens) that loads more as you scroll
+- Conversation detail: a timeline of every agent event, the messages and a token breakdown, each loading as you scroll; the Activity feed tab filters the latest events, with optional 12-second refresh
 - Agent behaviour lives in Markdown in `support/prompts/`
 - Django admin for users, products, orders, refunds, conversations and agent logs
 
