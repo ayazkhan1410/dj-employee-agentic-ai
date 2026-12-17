@@ -7,7 +7,7 @@ An AI customer support team built with Django REST Framework, React and Claude. 
 ## Features
 
 - **Customers:** sign in, track orders, and chat with the AI agent about any order
-- **Support team:** agent logs with token usage, searchable conversations and a step-by-step timeline of each chat
+- **Agent logs:** customers see their own chats, and staff see all. Token usage, searchable conversations, a timeline of each chat and an **Agent activity logs** tab that tells each chat's story step by step
 - **Staff:** a custom Django admin with exports, a recycle bin, order history and login protection
 
 ## Workflow
@@ -31,6 +31,7 @@ flowchart LR
 3. For a refund, Support escalates to the **Manager**, who applies the 7-day refund policy.
 4. If the customer has a pattern of claims, the Manager asks **Risk** for a risk level.
 5. Support replies to the customer. Each tool call, result, reply and token count is saved as an agent log.
+6. On the next message, Support is reminded of the Manager's earlier decisions, so it restates them instead of asking again or taking them back.
 
 Refund decisions in chat are simulated. No money moves and no `RefundRequest` is created.
 
@@ -171,24 +172,28 @@ The frontend must run on port 3000, the only origin the API allows by default.
 
 ## API
 
-All endpoints except sign-up and sign-in need `Authorization: Bearer <access token>`. Try them in [Swagger UI](http://localhost:9000/api/docs/).
+All endpoints except sign-up, sign-in, logout and token refresh need `Authorization: Bearer <access token>`. Try them in [Swagger UI](http://localhost:9000/api/docs/).
+
+Refresh tokens rotate: `POST /api/token/refresh/` returns a new access and refresh token, and the old refresh token is blacklisted. Logging out blacklists the current one.
 
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/api/auth/signup/` | Create an account |
 | `POST` | `/api/auth/login/` | Sign in and get JWTs |
+| `POST` | `/api/token/refresh/` | Swap a refresh token for a new access and refresh token |
+| `POST` | `/api/auth/logout/` | Sign out and blacklist the refresh token |
 | `GET` | `/api/orders/dashboard/` | Order overview |
 | `GET` `POST` | `/api/orders/` | List or create orders |
 | `GET` `PATCH` `DELETE` | `/api/orders/<id>/` | Read, update or delete an order |
 | `GET` `POST` | `/api/support/chat/<order_id>/` | Chat history, or send a message to the agent |
-| `GET` | `/api/support/agent-logs/` | Agent activity and token usage |
+| `GET` | `/api/support/agent-logs/` | Agent activity and token usage (your own chats; staff see all) |
 | `GET` | `/api/support/conversations/` | Search conversations |
 | `GET` | `/api/support/conversations/<id>/` | Messages, agent timeline and token usage |
 
 ## Project layout
 
 ```
-accounts/      sign-up, sign-in, current user
+accounts/      sign-up, sign-in, sign-out, token blacklist, current user
 orders/        products, orders, refunds, demo seed
 support/       chat, conversations, messages and agent logs
   utils/       Claude agents (agent_v2.py), tools and dispatcher
@@ -202,7 +207,7 @@ frontend/      React app
 
 ```bash
 DB_ENGINE=django.db.backends.sqlite3 DB_NAME=:memory: ANTHROPIC_API_KEY=offline-test \
-  python manage.py test super_admin support ai_employee.tests ai_employee.test_integrations
+  python manage.py test super_admin support accounts ai_employee.tests ai_employee.test_integrations
 ```
 
 The tests mock Claude, so they make no paid API calls. The `test_*.py` scripts in the project root do call real APIs.
