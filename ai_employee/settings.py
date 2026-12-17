@@ -21,6 +21,8 @@ ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="127.0.0.1,localhost", cast=Csv(
 # Installed Apps
 # -------------------------
 INSTALLED_APPS = [
+    "daphne",
+    "django_eventstream",
     # Admin templates and widget styles resolve in app order.
     "super_admin.apps.SuperAdminConfig",
     "django.contrib.admin",
@@ -125,7 +127,6 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(
         days=config("JWT_REFRESH_DAYS", default=7, cast=int)
     ),
-    # Each refresh issues a new refresh token and blacklists the old one, so a stolen one stops working.
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
@@ -204,8 +205,8 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "ai_employee.wsgi.application"
-
+# WSGI_APPLICATION = "ai_employee.wsgi.application"
+ASGI_APPLICATION = "ai_employee.asgi.application"
 
 # -------------------------
 # Database

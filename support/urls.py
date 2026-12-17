@@ -6,9 +6,11 @@ from support.views import (
     ChatSupportOrderDetailAPIView,
     ConversationDetailAPIView,
     ConversationListAPIView,
+    TestEventAPIView,
 )
 
 urlpatterns = [
+    path("test-event/", TestEventAPIView.as_view(), name="test-event"),
     path("conversations/", ConversationListAPIView.as_view(), name="support-conversations"),
     path("conversations/<int:conversation_id>/", ConversationDetailAPIView.as_view(),
          name="support-conversation-detail"),

@@ -1,12 +1,14 @@
 import logging
 import traceback
 
+from django_eventstream import send_event
+
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiExample, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -35,6 +37,21 @@ from support.serializers import ConversationFilters, DashboardFilters, DetailFil
 from support.utils.agent_v2 import support_agent_v2
 
 logger = logging.getLogger(__name__)
+
+
+class TestEventAPIView(APIView):
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+
+    def post(self, request):
+        send_event(
+            "test-channel",
+            "test_message",
+            {
+                "message": "Hello from Django SSE!",
+            },
+        )
+        return Response({"success": True}, status=status.HTTP_200_OK)
 
 
 class AgentLogsDashboardAPIView(APIView):

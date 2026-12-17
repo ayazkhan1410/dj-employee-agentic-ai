@@ -6,6 +6,8 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from accounts.views import RefreshView
 from ai_employee.health import DatabaseHealthView
 
+from django_eventstream.views import events
+
 urlpatterns = [
     path("health/", DatabaseHealthView.as_view(), name="health_check"),
     path("admin/", include("super_admin.urls")),
@@ -24,6 +26,11 @@ urlpatterns = [
         "api/docs/",
         SpectacularSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
+    ),
+    path(
+        "api/events/test/",
+        events,
+        {"channels": ["test-channel"]},
     ),
 ]
 
