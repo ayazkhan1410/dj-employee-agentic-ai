@@ -208,6 +208,11 @@ TEMPLATES = [
 # WSGI_APPLICATION = "ai_employee.wsgi.application"
 ASGI_APPLICATION = "ai_employee.asgi.application"
 
+# Docker sets REDIS_HOST. Without it, EventStream uses in-process delivery.
+REDIS_HOST = config("REDIS_HOST", default="")
+if REDIS_HOST:
+    EVENTSTREAM_REDIS = {"host": REDIS_HOST, "port": 6379, "db": 0}
+
 # -------------------------
 # Database
 # -------------------------

@@ -23,6 +23,15 @@ services:
       retries: 30
       start_period: 30s
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     build: .
     restart: unless-stopped
@@ -30,6 +39,7 @@ services:
       - .env
     environment:
       DB_HOST: db
+      REDIS_HOST: redis
       DB_PORT: "3306"
       DB_NAME: ${DB_NAME:-ai_employee_db}
       DB_USER: ${DB_USER:-ai_employee}
@@ -42,6 +52,8 @@ services:
       - "9000:9000"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   frontend:
