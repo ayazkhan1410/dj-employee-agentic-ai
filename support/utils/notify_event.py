@@ -1,0 +1,24 @@
+import logging
+
+from django_eventstream import send_event
+
+logger = logging.getLogger(__name__)
+
+
+def user_channel(user_id):
+    return f"agent-logs-{user_id}"
+
+
+def notify_activity(user_id, conversation_id, event_type):
+    try:
+        send_event(
+            user_channel(user_id),  # Channel for the conversation owner
+            event_type,  # Event name that React listens for
+            {"conversation_id": conversation_id},  # Payload identifying the chat
+        )
+    except Exception:
+        logger.exception("Failed to send %s to user %s", event_type, user_id)
+
+
+def notify_message_created(user_id, conversation_id):
+    notify_activity(user_id, conversation_id, "chat_message_created")

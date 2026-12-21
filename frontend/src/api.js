@@ -1,3 +1,5 @@
+import { EventSource } from 'eventsource'
+
 function getApiUrl() {
   if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL
   const { protocol, hostname } = window.location
@@ -5,6 +7,13 @@ function getApiUrl() {
 }
 
 const API_URL = getApiUrl()
+
+export function openAgentLogStream() {
+  const path = '/api/events/'
+  return new EventSource(API_URL + path, {
+    fetch: (_, options) => authenticatedFetch(path, options),
+  })
+}
 
 export function saveSession(data) {
   localStorage.setItem('access', data.access)
@@ -59,11 +68,8 @@ function extractError(data) {
   )
 }
 
-async function request(path, options = {}, retry = true) {
-  const headers = {
-    'Content-Type': 'application/json',
-    ...(options.headers || {}),
-  }
+async function authenticatedFetch(path, options, retry = true) {
+  const headers = { ...options.headers }
 
   const token = localStorage.getItem('access')
   if (token) {
@@ -76,9 +82,11 @@ async function request(path, options = {}, retry = true) {
   })
 
   if (response.status === 401 && retry && !path.includes('/api/auth/login')) {
-    const nextAccess = await refreshAccessToken()
+    if (options.signal?.aborted) return response
+    const current = localStorage.getItem('access')
+    const nextAccess = current && current !== token ? current : await refreshAccessToken()
     if (nextAccess) {
-      return request(path, options, false)
+      return authenticatedFetch(path, options, false)
     }
     clearAuth()
     if (!window.location.pathname.startsWith('/login')) {
@@ -87,6 +95,14 @@ async function request(path, options = {}, retry = true) {
     throw new Error('Session expired. Please sign in again.')
   }
 
+  return response
+}
+
+async function request(path, options = {}) {
+  const response = await authenticatedFetch(path, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...options.headers },
+  })
   if (response.status === 204) return null
 
   const data = await response.json().catch(() => ({}))

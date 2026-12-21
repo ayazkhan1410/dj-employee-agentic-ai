@@ -8,6 +8,7 @@ import AgentActivityLogs from '../components/AgentActivityLogs'
 import ConversationList from '../components/ConversationList'
 import AppLayout from '../components/AppLayout'
 import { Loading } from '../components/DeliveryArt'
+import useAgentLogStream from '../hooks/useAgentLogStream'
 import useActivity from '../hooks/useActivity'
 import useSession from '../hooks/useSession'
 
@@ -22,8 +23,11 @@ function Dashboard() {
   const feed = view === 'feed'
   const [filters, setFilters] = useState({})
   const [refresh, setRefresh] = useState(0)
-  const [live, setLive] = useState(false)
-  const { data, error } = useActivity(getAgentLogsDashboard, filters, refresh, live)
+  const [status, setStatus] = useState('Paused')
+  const live = feed && status !== 'Paused' && status !== 'Offline'
+  const { data, error } = useActivity(getAgentLogsDashboard, filters, refresh)
+
+  useAgentLogStream(live, setRefresh, setStatus)
   const { charts, summary } = data || {}
   const hasFilters = Object.values(filters).some(Boolean)
   const filter = key => value => setFilters({ ...filters, [key]: value })
@@ -36,17 +40,18 @@ function Dashboard() {
           <p className="lede">Follow support conversations, tool calls and recorded token usage.</p>
         </div>
         <div className="toolbar">
-          {feed && <button className="btn quiet small" aria-pressed={live} onClick={() => setLive(!live)}>
-            <span className={`live-dot ${live ? 'on' : 'off'}`} aria-hidden="true" />
-            {live ? 'Live' : 'Paused'}
+          {feed && <button className="btn quiet small" aria-pressed={live}
+            onClick={() => setStatus(live ? 'Paused' : 'Connecting')}>
+            <span className={`live-dot ${status === 'Live' ? 'on' : 'off'}`} aria-hidden="true" />
+            {status}
           </button>}
-          <button className="btn quiet small" onClick={() => setRefresh(refresh + 1)}>Refresh</button>
+          <button className="btn quiet small" onClick={() => setRefresh(value => value + 1)}>Refresh</button>
         </div>
       </div>
       <div className="activity-tabs">
-        <button aria-pressed={view === 'conversations'} onClick={() => { setView('conversations'); setLive(false); setFilters({}) }}>Conversations</button>
-        <button aria-pressed={feed} onClick={() => { setView('feed'); setLive(false) }}>Activity feed</button>
-        <button aria-pressed={view === 'story'} onClick={() => { setView('story'); setLive(false); setFilters({}) }}>Agent activity logs</button>
+        <button aria-pressed={view === 'conversations'} onClick={() => { setView('conversations'); setStatus('Paused'); setFilters({}) }}>Conversations</button>
+        <button aria-pressed={feed} onClick={() => { setView('feed'); setStatus('Paused') }}>Activity feed</button>
+        <button aria-pressed={view === 'story'} onClick={() => { setView('story'); setStatus('Paused'); setFilters({}) }}>Agent activity logs</button>
         {hasFilters && <button onClick={() => setFilters({})}>Clear filters</button>}
       </div>
       {error && <p className="error" role="alert">{error}</p>}

@@ -1,4 +1,9 @@
+from functools import partial
+
+from django.db import transaction
+
 from support.models import AgentLog as AgentLogRow
+from support.utils.notify_event import notify_activity
 
 
 class AgentLog:
@@ -22,3 +27,8 @@ class AgentLog:
             input_tokens=input_tokens,
             output_tokens=output_tokens,
         )
+
+        if conversation is not None:
+            transaction.on_commit(
+                partial(notify_activity, conversation.user_id, conversation.pk, "agent_log_created")
+            )

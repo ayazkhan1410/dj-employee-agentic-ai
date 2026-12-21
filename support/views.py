@@ -1,14 +1,17 @@
+import asyncio
 import logging
+import time
 import traceback
-
-from django_eventstream import send_event
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django_eventstream import send_event
+from django_eventstream.views import events
 from drf_spectacular.utils import OpenApiExample, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -35,13 +38,45 @@ from support.schema import (
 )
 from support.serializers import ConversationFilters, DashboardFilters, DetailFilters
 from support.utils.agent_v2 import support_agent_v2
+from support.utils.notify_event import notify_message_created, user_channel
 
 logger = logging.getLogger(__name__)
 
 
+async def until_expiry(stream, expires):
+    # Reconnect with a fresh JWT rather than keeping an expired session open.
+    try:
+        async with asyncio.timeout(expires - time.time()):
+            async for chunk in stream:
+                yield chunk
+    except TimeoutError:
+        return
+
+
+class AgentLogStreamAPIView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def perform_content_negotiation(self, request, force=False):
+        # django-eventstream streams successes directly. Only DRF errors need rendering.
+        return JSONRenderer(), "application/json"
+
+    @extend_schema(exclude=True)
+    def get(self, request, test_stream=False):
+        # Only the server can select the channel.
+        if request.query_params:
+            raise ValidationError("This stream takes no query parameters.")
+
+        channel = "test-channel" if test_stream else user_channel(request.user.pk)
+        response = events(request, channels=[channel])
+        if response.streaming:
+            response.streaming_content = until_expiry(
+                response.streaming_content, request.auth["exp"]
+            )
+        return response
+
+
 class TestEventAPIView(APIView):
-    authentication_classes = ()
-    permission_classes = (AllowAny,)
+    permission_classes = (IsAuthenticated,)
 
     def post(self, request):
         send_event(
@@ -352,6 +387,12 @@ class ChatSupportOrderDetailAPIView(APIView):
                 content=user_message,
                 role=Role.USER,
             )
+            transaction.on_commit(
+                lambda: notify_message_created(
+                    request.user.id,
+                    conversation.id,
+                )
+            )
 
         # Sending message to the AI V1
         # ai_response = support_agent_tool(
@@ -372,6 +413,12 @@ class ChatSupportOrderDetailAPIView(APIView):
             conversation=conversation,
             content=ai_response,
             role=Role.ASSISTANT,
+        )
+        transaction.on_commit(
+            lambda: notify_message_created(
+                request.user.id,
+                conversation.id,
+            )
         )
 
         return Response(

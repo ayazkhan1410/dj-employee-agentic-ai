@@ -5,8 +5,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from accounts.views import RefreshView
 from ai_employee.health import DatabaseHealthView
-
-from django_eventstream.views import events
+from support.views import AgentLogStreamAPIView
 
 urlpatterns = [
     path("health/", DatabaseHealthView.as_view(), name="health_check"),
@@ -27,11 +26,9 @@ urlpatterns = [
         SpectacularSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
     ),
-    path(
-        "api/events/test/",
-        events,
-        {"channels": ["test-channel"]},
-    ),
+
+    path("api/events/test/", AgentLogStreamAPIView.as_view(), {"test_stream": True}),
+    path("api/events/", AgentLogStreamAPIView.as_view(), name="activity-stream"),
 ]
 
 if settings.ENABLE_SILK:

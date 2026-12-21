@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
-export default function useActivity(fetchData, params, refresh = 0, live = false) {
+export default function useActivity(fetchData, params, refresh = 0) {
   const [state, setState] = useState({})
-  const timer = useRef()
   const key = JSON.stringify(params)
 
   useEffect(() => {
@@ -16,20 +15,11 @@ export default function useActivity(fetchData, params, refresh = 0, live = false
       } catch (error) {
         if (!signal.aborted) setState({ key, error: error.message })
       }
-      if (live && !signal.aborted) timer.current = setTimeout(poll, 12000)
-    }
-
-    function poll() {
-      if (document.hidden) timer.current = setTimeout(poll, 12000)
-      else load()
     }
 
     load()
-    return () => {
-      controller.abort()
-      clearTimeout(timer.current)
-    }
-  }, [fetchData, key, refresh, live])
+    return () => controller.abort()
+  }, [fetchData, key, refresh])
 
   return state.key === key ? state : {}
 }

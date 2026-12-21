@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 // Loads page 1, then appends further pages on demand (see ScrollMore).
 // `pick(data)` returns { items, total }; `first` keeps the latest page-1 response for headers/summaries.
 export default function useInfiniteActivity(fetchData, params, { pageParam = 'page', pick, refresh = 0 }) {
-  const key = JSON.stringify([params, pageParam, refresh])
+  const key = JSON.stringify([params, pageParam])
   const [state, setState] = useState({ key: null, items: [], total: 0, page: 0 })
   const [first, setFirst] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -11,9 +11,9 @@ export default function useInfiniteActivity(fetchData, params, { pageParam = 'pa
   const live = useRef({})
   const controller = useRef(null)
   const busy = useRef(false)
-  live.current = { fetchData, pick, key, page: state.page }
+  live.current = { fetchData, pick, key, page: state.key === key ? state.page : 0 }
 
-  const fetchPage = useCallback(async page => {
+  const fetchPage = useCallback(async (page, through = page) => {
     const { fetchData, pick, key } = live.current
     const { signal } = controller.current
     const [query, param] = JSON.parse(key)
@@ -21,11 +21,22 @@ export default function useInfiniteActivity(fetchData, params, { pageParam = 'pa
     setLoading(true)
     setError('')
     try {
-      const data = await fetchData({ ...query, [param]: page }, signal)
-      if (signal.aborted) return
-      const { items, total } = pick(data)
-      if (page === 1) setFirst(data)
-      setState(prev => ({ key, page, total, items: page === 1 ? items : [...prev.items, ...items] }))
+      // Keep the loaded history visible while refreshing the same query.
+      const items = []
+      let firstPage, total
+      for (let number = page; number <= through; number++) {
+        const data = await fetchData({ ...query, [param]: number }, signal)
+        if (signal.aborted) return
+        const result = pick(data)
+        if (number === 1) firstPage = data
+        items.push(...result.items)
+        total = result.total
+        if (number === through || items.length >= total) {
+          if (firstPage) setFirst(firstPage)
+          setState(prev => ({ key, page: number, total, items: page === 1 ? items : [...prev.items, ...items] }))
+          break
+        }
+      }
     } catch (err) {
       if (!signal.aborted) setError(err.message)
     } finally {
@@ -39,9 +50,9 @@ export default function useInfiniteActivity(fetchData, params, { pageParam = 'pa
   useEffect(() => {
     controller.current = new AbortController()
     busy.current = false
-    fetchPage(1)
+    fetchPage(1, Math.max(1, live.current.page))
     return () => controller.current.abort()
-  }, [key, fetchPage])
+  }, [key, refresh, fetchPage])
 
   const ready = state.key === key
   const items = ready ? state.items : []

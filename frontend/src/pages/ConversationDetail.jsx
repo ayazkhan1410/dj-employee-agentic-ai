@@ -6,6 +6,7 @@ import ScrollMore from '../components/ScrollMore'
 import { Loading } from '../components/DeliveryArt'
 import { Metrics } from '../components/UsageCharts'
 import { dateTime } from '../format'
+import useAgentLogStream from '../hooks/useAgentLogStream'
 import useInfiniteActivity from '../hooks/useInfiniteActivity'
 import useSession from '../hooks/useSession'
 
@@ -98,6 +99,7 @@ function Conversation({ id }) {
   const [tab, setTab] = useState('Timeline')
   const [params, setParams] = useState({})
   const [refresh, setRefresh] = useState(0)
+  useAgentLogStream(true, setRefresh)
   const messages = tab === 'Messages'
   const tokens = tab === 'Token usage'
   const list = useInfiniteActivity(getConversation, { ...params, id, page_size: 20 }, {
