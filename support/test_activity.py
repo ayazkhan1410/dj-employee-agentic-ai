@@ -142,3 +142,50 @@ class ActivityTests(APITestCase):
         Conversation.objects.filter(pk=self.chat.pk).update(archive_id=uuid4())
         self.assertEqual(self.client.get(DASHBOARD).json()["summary"]["log_count"], 0)
         self.assertEqual(self.client.get(self.detail).status_code, 404)
+
+    def test_sorting_ignores_archived_rows_and_non_chat_messages(self):
+        other = Conversation.objects.create(user=self.user)
+        AgentLog.objects.create(
+            conversation=other, event_type=Event.TOKEN_USAGE, input_tokens=999, archive_id=uuid4()
+        )
+        Message.objects.create(conversation=other, role=Role.AGENT, content="Internal")
+        Message.objects.create(
+            conversation=other, role=Role.USER, content="Removed", archive_id=uuid4()
+        )
+        for ordering in ("-last_message_at", "-total_tokens"):
+            with self.subTest(ordering=ordering):
+                rows = self.client.get(CHATS, {"ordering": ordering}).json()["results"]
+                self.assertEqual([row["conversation_id"] for row in rows], [self.chat.pk, other.pk])
+                self.assertEqual(rows[1]["message_count"], 0)
+                self.assertEqual(rows[1]["total_tokens"], 0)
+
+    def test_tied_ordering_and_page_boundaries(self):
+        other = Conversation.objects.create(user=self.user)
+        Conversation.objects.filter(pk=other.pk).update(created_at=self.chat.created_at)
+        params = {"page_size": 1, "ordering": "-created_at"}
+        first = self.client.get(CHATS, params).json()
+        second = self.client.get(first["next"]).json()
+        self.assertEqual(first["results"][0]["conversation_id"], other.pk)
+        self.assertEqual(second["results"][0]["conversation_id"], self.chat.pk)
+        self.assertIsNone(second["next"])
+        for url, query, status in [
+            (CHATS, {**params, "page": 3}, 404),
+            (self.detail, {"page_size": 1, "message_page": 3}, 400),
+            (self.detail, {"agent": "risk", "log_page": 2}, 400),
+        ]:
+            response = self.client.get(url, query)
+            self.assertEqual(response.status_code, status)
+            self.assertEqual(response.json(), {"message": "Page out of range."})
+
+    def test_feed_filters_do_not_change_chart_totals(self):
+        other = Conversation.objects.create(user=self.user)
+        AgentLog.objects.create(conversation=other, event_type=Event.TOOL_CALL, tool_name="lookup")
+        data = self.client.get(
+            DASHBOARD, {"conversation_id": self.chat.pk, "event_type": Event.TOOL_CALL}
+        ).json()
+        self.assertEqual(data["summary"]["filtered_count"], 1)
+        self.assertEqual(data["summary"]["log_count"], 4)
+        self.assertEqual(len(data["recent_logs"]), 1)
+        self.assertEqual(data["recent_logs"][0]["conversation_id"], self.chat.pk)
+        self.assertEqual(len(data["charts"]["volume"]), 7)
+        self.assertEqual(data["charts"]["volume"][-1]["value"], 4)

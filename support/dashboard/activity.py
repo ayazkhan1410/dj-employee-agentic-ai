@@ -1,8 +1,11 @@
 from datetime import date, datetime, time, timedelta
 
+from django.db.models import Case, Count, F, Max, Q, Sum, Value, When
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
-from orders.utils.choices import Event
+from orders.utils.choices import Event, Role
+from support.models import AgentLog, Conversation, Message
 
 
 def date_range(start, end):
@@ -129,3 +132,130 @@ def conversation_rows(page, messages, logs):
         row["total_tokens"] = row["input_tokens"] + row["output_tokens"]
         rows.append(row)
     return rows
+
+
+def validated_filters(serializer_class, request):
+    serializer = serializer_class(data=request.query_params)
+    if not serializer.is_valid():
+        raise ValidationError({"message": first_error(serializer.errors)})
+    return serializer.validated_data
+
+
+def stable_ordering(field):
+    # Use the id to keep equal sort values in the same order across pages.
+    return field, "-id" if field.startswith("-") else "id"
+
+
+def visible_conversations(user):
+    permissions = ("support.view_conversation", "support.view_message", "support.view_agentlog")
+    if user.is_staff and user.has_perms(permissions):
+        return Conversation.objects.all()
+    return Conversation.objects.filter(user=user)
+
+
+def usage_by_agent(logs):
+    usage = (
+        logs.filter(event_type=Event.TOKEN_USAGE)
+        .values(agent=F("agent_name"))
+        .annotate(
+            api_calls=Count("id"),
+            input_tokens=Sum("input_tokens"),
+            output_tokens=Sum("output_tokens"),
+        )
+        .order_by("agent")
+    )
+    return [
+        {
+            **row,
+            "agent": row["agent"] or "unknown",
+            "total_tokens": row["input_tokens"] + row["output_tokens"],
+        }
+        for row in usage
+    ]
+
+
+def log_rows(logs, user):
+    fields = [
+        "id",
+        "event_type",
+        "agent_name",
+        "tool_name",
+        "conversation_id",
+        "created_at",
+        "input_tokens",
+        "output_tokens",
+    ]
+    if can_view_raw(user):
+        fields.append("content")
+    rows = logs.values(*fields, order_id=F("conversation__order_id"))
+    return [format_log(row) for row in rows]
+
+
+def chat_messages():
+    return Message.objects.filter(role__in=[Role.USER, Role.ASSISTANT])
+
+
+def daily_activity(logs):
+    today = timezone.localdate()
+    days = [today - timedelta(days=offset) for offset in range(6, -1, -1)]
+    # Use local midnight boundaries even on MySQL without timezone tables.
+    # Return an index because MySQL can convert CASE date values to strings.
+    boundaries = [
+        When(**date_range(None, day), then=Value(index))
+        for index, day in enumerate(days)
+    ]
+    usage = Q(event_type=Event.TOKEN_USAGE)
+    rows = (
+        logs.filter(**date_range(days[0], today))
+        .values(day_index=Case(*boundaries))
+        .annotate(
+            count=Count("id"),
+            input_tokens=Sum("input_tokens", filter=usage, default=0),
+            output_tokens=Sum("output_tokens", filter=usage, default=0),
+        )
+    )
+    daily = {day: {} for day in days}
+    for row in rows:
+        day = days[row["day_index"]]
+        daily[day] = row
+    return daily
+
+
+def sort_conversations(chats, ordering):
+    # Reverse joins bypass the active manager, so exclude archived rows explicitly.
+    field = ordering.lstrip("-")
+    if field == "last_message_at":
+        messages = Q(
+            messages__archive_id__isnull=True,
+            messages__role__in=[Role.USER, Role.ASSISTANT],
+        )
+        chats = chats.alias(last_message_at=Max("messages__created_at", filter=messages))
+    elif field == "total_tokens":
+        usage = Q(agent_logs__archive_id__isnull=True, agent_logs__event_type=Event.TOKEN_USAGE)
+        tokens = F("agent_logs__input_tokens") + F("agent_logs__output_tokens")
+        chats = chats.alias(total_tokens=Sum(tokens, filter=usage, default=0))
+    return chats.order_by(*stable_ordering(ordering))
+
+
+def conversation_summaries(page):
+    # Group messages and logs separately so a join cannot multiply their totals.
+    ids = [chat.pk for chat in page]
+    messages = (
+        chat_messages()
+        .filter(conversation_id__in=ids)
+        .values("conversation_id")
+        .annotate(message_count=Count("id"), last_message_at=Max("created_at"))
+    )
+    usage = Q(event_type=Event.TOKEN_USAGE)
+    logs = (
+        AgentLog.objects.filter(conversation_id__in=ids)
+        .values("conversation_id")
+        .annotate(
+            log_count=Count("id"),
+            tool_call_count=Count("id", filter=Q(event_type=Event.TOOL_CALL)),
+            api_call_count=Count("id", filter=usage),
+            input_tokens=Sum("input_tokens", filter=usage, default=0),
+            output_tokens=Sum("output_tokens", filter=usage, default=0),
+        )
+    )
+    return conversation_rows(page, messages, logs)

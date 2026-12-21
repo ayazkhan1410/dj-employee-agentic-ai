@@ -4,7 +4,6 @@ from django.contrib import admin, messages
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Group, User
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404, redirect
@@ -12,6 +11,7 @@ from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from ai_employee.pagination import paginate_admin
 from orders.models import Order, RefundRequest
 from orders.utils.choices import OrderStatus
 from support.models import Conversation
@@ -51,7 +51,7 @@ def workspace(request):
         item.collection = allowed[item.model_label].opts.verbose_name_plural
 
     visits = Visit.objects.filter(user=request.user, model_label__in=allowed)
-    pins = Paginator(visits.filter(bookmarked=True), 20).get_page(request.GET.get("page"))
+    pins = paginate_admin(request, visits.filter(bookmarked=True), 20)
     recent = list(visits[:20])
     grouped = defaultdict(list)
     for visit in [*pins, *recent]:
@@ -116,7 +116,7 @@ def customer(request, pk):
                 .filter(**{lookup: user})
                 .order_by("-created_at", "-pk")
             )
-            data[key] = Paginator(qs, 8).get_page(request.GET.get(key))
+            data[key] = paginate_admin(request, qs, 8, page_param=key)
             if model is Order:
                 data["value"] = (
                     qs.exclude(status=OrderStatus.CANCELLED).aggregate(total=Sum("total_amount"))[
@@ -134,7 +134,7 @@ def recycle(request):
         if ma.model in RECYCLABLE and ma.has_delete_permission(request)
     }
     batches = RecycleBatch.objects.filter(model_label__in=allowed).select_related("deleted_by")
-    results = Paginator(batches, 25).get_page(request.GET.get("page"))
+    results = paginate_admin(request, batches, 25)
     for batch in results:
         batch.kind = allowed[batch.model_label].opts.verbose_name
         batch.can_restore = allowed[batch.model_label].has_change_permission(request)
@@ -170,7 +170,7 @@ def activity(request):
         events = events.filter(content_type=None, change_message=EXPORT)
     elif kind == "edit":
         events = events.filter(content_type__isnull=False)
-    results = Paginator(events, 30).get_page(request.GET.get("page"))
+    results = paginate_admin(request, events, 30)
     for event in results:
         if event.change_message in (LOGIN, LOGOUT, EXPORT, RESTORE):
             event.label = event.change_message

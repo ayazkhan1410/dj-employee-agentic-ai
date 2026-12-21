@@ -1,9 +1,5 @@
-import asyncio
-import logging
-import time
-import traceback
-
 from django.db import transaction
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django_eventstream import send_event
 from django_eventstream.views import events
@@ -15,19 +11,12 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ai_employee.pagination import StandardResultsSetPagination
+from ai_employee.pagination import paginate_queryset, paginate_section
 from ai_employee.schema import DetailErrorSerializer
 from orders.models import Order
-from orders.utils.choices import Role
-from support.dashboard.activity import first_error
-from support.dashboard.queries import (
-    conversation_detail,
-    conversation_summaries,
-    filtered_conversations,
-    get_dashboard,
-    visible_conversations,
-)
-from support.models import Conversation, Message
+from orders.utils.choices import Event, Role
+from support.dashboard import activity
+from support.models import AgentLog, Conversation, Message
 from support.schema import (
     AgentLogsDashboardSerializer,
     ChatMessageSerializer,
@@ -38,19 +27,7 @@ from support.schema import (
 )
 from support.serializers import ConversationFilters, DashboardFilters, DetailFilters
 from support.utils.agent_v2 import support_agent_v2
-from support.utils.notify_event import notify_message_created, user_channel
-
-logger = logging.getLogger(__name__)
-
-
-async def until_expiry(stream, expires):
-    # Reconnect with a fresh JWT rather than keeping an expired session open.
-    try:
-        async with asyncio.timeout(expires - time.time()):
-            async for chunk in stream:
-                yield chunk
-    except TimeoutError:
-        return
+from support.utils.notify_event import notify_message_created, until_expiry, user_channel
 
 
 class AgentLogStreamAPIView(APIView):
@@ -100,34 +77,48 @@ class AgentLogsDashboardAPIView(APIView):
         responses={200: AgentLogsDashboardSerializer, 400: dict, 401: DetailErrorSerializer},
     )
     def get(self, request):
-        """
-        Return the activity dashboard for the conversations the user can see.
-        """
-        try:
-            # ========================
-            # Validate filters
-            # ========================
-            filters = DashboardFilters(data=request.query_params)
-            if not filters.is_valid():
-                return Response(
-                    {"message": first_error(filters.errors)},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+        params = activity.validated_filters(DashboardFilters, request)
+        conversations = activity.visible_conversations(request.user)
+        logs = AgentLog.objects.filter(conversation__in=conversations)
 
-            # ========================
-            # Build dashboard
-            # ========================
-            dashboard = get_dashboard(request.user, filters.validated_data)
+        # Filters narrow the feed only. Charts always describe all visible logs.
+        day = params.get("date")
+        filters = Q(**activity.date_range(day, day))
+        if "event_type" in params:
+            filters &= Q(event_type=params["event_type"])
+        if "conversation_id" in params:
+            filters &= Q(conversation_id=params["conversation_id"])
+        feed = logs.filter(filters).order_by("-created_at", "-id")
 
-            return Response(dashboard, status=status.HTTP_200_OK)
+        counts = logs.aggregate(
+            log_count=Count("id"),
+            conversation_count=Count("conversation_id", distinct=True),
+            **{f"{event}_count": Count("id", filter=Q(event_type=event)) for event in Event.values},
+        )
+        counts["filtered_count"] = feed.count() if params else counts["log_count"]
 
-        except Exception as e:
-            traceback.print_exc()
-            logger.error("ERROR WHILE RETRIEVING AGENT LOGS DASHBOARD ==== %s", str(e))
-            return Response(
-                {"message": "Something went wrong while retrieving agent activity."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+        tools = (
+            logs.filter(event_type=Event.TOOL_CALL)
+            .exclude(tool_name="")
+            .values_list("tool_name")
+            .annotate(total=Count("id"))
+            .order_by("-total", "tool_name")[:8]
+        )
+        busiest = (
+            logs.values_list("conversation_id", "conversation__title", "conversation__order_id")
+            .annotate(total=Count("id"))
+            .order_by("-total", "-conversation_id")[:8]
+        )
+        data = activity.dashboard_data(
+            counts=counts,
+            daily=activity.daily_activity(logs),
+            usage=activity.usage_by_agent(logs),
+            tools=tools,
+            conversations=busiest,
+            filters=params,
+            recent=activity.log_rows(feed[:40], request.user),
+        )
+        return Response(data)
 
 
 class ConversationListAPIView(APIView):
@@ -147,53 +138,20 @@ class ConversationListAPIView(APIView):
         },
     )
     def get(self, request):
-        """
-        Return a paginated list of conversations with message, log and token totals.
-        """
+        params = activity.validated_filters(ConversationFilters, request)
+        filters = Q(**activity.date_range(params.get("date_from"), params.get("date_to")))
+        if params.get("search"):
+            filters &= Q(title__icontains=params["search"])
+        if "order_id" in params:
+            filters &= Q(order_id=params["order_id"])
+
+        chats = activity.visible_conversations(request.user).filter(filters)
+        chats = activity.sort_conversations(chats, params["ordering"])
         try:
-            # ========================
-            # Validate filters
-            # ========================
-            filters = ConversationFilters(data=request.query_params)
-            if not filters.is_valid():
-                return Response(
-                    {"message": first_error(filters.errors)},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            params = filters.validated_data
-
-            # ========================
-            # Base queryset, search and sorting
-            # ========================
-            conversations = filtered_conversations(request.user, params)
-
-            # ========================
-            # Pagination
-            # ========================
-            paginator = StandardResultsSetPagination()
-            paginator.page_size = params["page_size"]
-            try:
-                page = paginator.paginate_queryset(conversations, request)
-            except NotFound:
-                return Response(
-                    {"message": "Page out of range."},
-                    status=status.HTTP_404_NOT_FOUND,
-                )
-
-            # ========================
-            # Message, log and token totals for this page
-            # ========================
-            summaries = conversation_summaries(page)
-
-            return paginator.get_paginated_response(summaries)
-
-        except Exception as e:
-            traceback.print_exc()
-            logger.error("ERROR WHILE RETRIEVING CONVERSATIONS ==== %s", str(e))
-            return Response(
-                {"message": "Something went wrong while retrieving conversations."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+            paginator, page = paginate_queryset(request, chats, page_size=params["page_size"])
+        except NotFound as exc:
+            raise NotFound({"message": "Page out of range."}) from exc
+        return paginator.get_paginated_response(activity.conversation_summaries(page))
 
 
 class ConversationDetailAPIView(APIView):
@@ -212,50 +170,49 @@ class ConversationDetailAPIView(APIView):
         },
     )
     def get(self, request, conversation_id):
-        """
-        Return one conversation with its messages, agent logs and token breakdown.
-        """
-        try:
-            # ========================
-            # Find the conversation
-            # ========================
-            conversation = visible_conversations(request.user).filter(pk=conversation_id).first()
-            if conversation is None:
-                return Response(
-                    {"message": "Conversation not found."},
-                    status=status.HTTP_404_NOT_FOUND,
-                )
+        chat = activity.visible_conversations(request.user).filter(pk=conversation_id).first()
+        if chat is None:
+            raise NotFound({"message": "Conversation not found."})
 
-            # ========================
-            # Validate filters
-            # ========================
-            filters = DetailFilters(data=request.query_params)
-            if not filters.is_valid():
-                return Response(
-                    {"message": first_error(filters.errors)},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+        params = activity.validated_filters(DetailFilters, request)
+        ordering = activity.stable_ordering(params["ordering"])
+        messages = activity.chat_messages().filter(conversation=chat).order_by(*ordering)
+        logs = chat.agent_logs.all()
 
-            # ========================
-            # Build timeline, messages and token breakdown
-            # ========================
-            try:
-                detail = conversation_detail(conversation, request.user, filters)
-            except ValidationError as e:
-                return Response(
-                    {"message": first_error(e.detail)},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+        # Compute totals before narrowing the timeline.
+        usage = activity.usage_by_agent(logs)
+        summary = logs.aggregate(
+            log_count=Count("id"),
+            tool_call_count=Count("id", filter=Q(event_type=Event.TOOL_CALL)),
+        )
+        summary.update(activity.usage_totals(usage), message_count=messages.count())
 
-            return Response(detail, status=status.HTTP_200_OK)
+        filters = Q()
+        if "agent" in params:
+            filters &= Q(agent_name=params["agent"])
+        if "event_type" in params:
+            filters &= Q(event_type=params["event_type"])
+        timeline = logs.filter(filters).order_by(*ordering)
 
-        except Exception as e:
-            traceback.print_exc()
-            logger.error("ERROR WHILE RETRIEVING CONVERSATION DETAIL ==== %s", str(e))
-            return Response(
-                {"message": "Something went wrong while retrieving the conversation."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+        message_page, message_meta = paginate_section(
+            messages, params["message_page"], params["page_size"], summary["message_count"]
+        )
+        log_page, log_meta = paginate_section(
+            timeline, params["log_page"], params["page_size"],
+            timeline.count() if filters else summary["log_count"],
+        )
+        return Response({
+            "conversation_id": chat.pk,
+            "order_id": chat.order_id,
+            "title": str(chat),
+            "created_at": chat.created_at,
+            "summary": summary,
+            "token_usage": usage,
+            "messages": list(message_page.values("id", "role", "content", "created_at")),
+            "agent_logs": activity.log_rows(log_page, request.user),
+            "pagination": {"messages": message_meta, "agent_logs": log_meta},
+            "can_view_raw": activity.can_view_raw(request.user),
+        })
 
 
 class ChatSupportAPIView(APIView):

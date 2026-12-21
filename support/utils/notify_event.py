@@ -1,4 +1,6 @@
+import asyncio
 import logging
+import time
 
 from django_eventstream import send_event
 
@@ -38,3 +40,13 @@ def notify_chat_chunk(user_id, conversation_id, text, *, stream_id=None, phase="
         )
     except Exception:
         logger.exception("Failed to stream chat chunk")
+
+
+async def until_expiry(stream, expires):
+    # Reconnect with a fresh JWT rather than keeping an expired session open.
+    try:
+        async with asyncio.timeout(expires - time.time()):
+            async for chunk in stream:
+                yield chunk
+    except TimeoutError:
+        return
