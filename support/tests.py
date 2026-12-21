@@ -1,7 +1,9 @@
 import json
+from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
+from unittest.mock import call as mock_call
 
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
@@ -22,6 +24,13 @@ def claude_response(stop_reason, content, input_tokens, output_tokens):
         content=content,
         usage=SimpleNamespace(input_tokens=input_tokens, output_tokens=output_tokens),
     )
+
+
+def claude_stream(response):
+    return nullcontext(SimpleNamespace(
+        text_stream=(block.text for block in response.content if block.type == "text"),
+        get_final_message=lambda: response,
+    ))
 
 
 class RiskAgentTests(TestCase):
@@ -45,15 +54,22 @@ class RiskAgentTests(TestCase):
             input={"case_summary": "Damaged parcel", "user_id": 999},
         )
         history = SimpleNamespace(type="tool_use", name="get_refund_history", id="h", input={})
+        intro = SimpleNamespace(type="text", text="Checking")
         turns = [
-            claude_response("tool_use", [history, call], 120, 20),
+            claude_response("tool_use", [intro, history, call], 120, 20),
             claude_response("end_turn", [SimpleNamespace(type="text", text="OK")], 230, 7),
         ]
         with (
-            patch.object(agent_v2.client.messages, "create", side_effect=turns),
+            patch.object(agent_v2.client.messages, "stream", side_effect=map(claude_stream, turns)),
+            patch.object(agent_v2, "notify_chat_chunk") as chunk,
             patch.object(agent_v2, "manager_support_agent_v2", return_value="Approve") as manager,
         ):
-            self.assertEqual(agent_v2.support_agent_v2(1, 2, 7), "OK")
+            self.assertEqual(agent_v2.support_agent_v2(1, 2, 7, stream_id="chat"), "OK")
+        self.assertEqual(chunk.call_args_list, [
+            mock_call(7, 1, "Checking", stream_id="chat"),
+            mock_call(7, 1, "", stream_id="chat", phase="tool"),
+            mock_call(7, 1, "OK", stream_id="chat"),
+        ])
         manager.assert_called_once_with("Damaged parcel", 7, 1)
         self.assertEqual(
             self.usage(),
@@ -275,9 +291,14 @@ class EarlierDecisionTests(TestCase):
 
     def test_support_prompt_lists_earlier_manager_decisions(self):
         reply = claude_response("end_turn", [SimpleNamespace(type="text", text="Denied")], 10, 5)
-        with patch.object(agent_v2.client.messages, "create", return_value=reply) as create:
+        with (
+            patch.object(
+                agent_v2.client.messages, "stream", return_value=claude_stream(reply)
+            ) as stream,
+            patch.object(agent_v2, "notify_chat_chunk"),
+        ):
             agent_v2.support_agent_v2(1, 2, 7)
-        system = create.call_args.kwargs["system"]
+        system = stream.call_args.kwargs["system"]
         self.assertIn("Decision: Deny refund", system)
         self.assertNotIn("could not return a decision", system)
 

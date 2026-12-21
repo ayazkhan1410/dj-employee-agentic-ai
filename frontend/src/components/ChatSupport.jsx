@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getOrderChatSupport, sendChatSupport, sendOrderChatSupport } from '../api'
+import { getOrderChatSupport, sendChatSupport, streamOrderChat } from '../api'
 
 function welcomeMessage(orderId) {
   return {
@@ -45,6 +45,10 @@ function agentTextFromResponse(data) {
 }
 
 export default function ChatSupport({ orderId = null }) {
+  return <OrderChat key={orderId} orderId={orderId} />
+}
+
+function OrderChat({ orderId }) {
   const [messages, setMessages] = useState(() => [welcomeMessage(orderId)])
   const [message, setMessage] = useState('')
   const [typing, setTyping] = useState(false)
@@ -52,19 +56,11 @@ export default function ChatSupport({ orderId = null }) {
   const [restored, setRestored] = useState(false)
   const [error, setError] = useState('')
   const logRef = useRef(null)
+  const pending = useRef(null)
 
   useEffect(() => {
-    setMessages([welcomeMessage(orderId)])
-    setMessage('')
-    setError('')
-    setRestored(false)
-    if (!orderId) {
-      setLoadingHistory(false)
-      return undefined
-    }
-
+    if (!orderId) return
     let active = true
-    setLoadingHistory(true)
     getOrderChatSupport(orderId)
       .then((data) => {
         if (!active) return
@@ -82,9 +78,14 @@ export default function ChatSupport({ orderId = null }) {
     }
   }, [orderId])
 
+  useEffect(() => () => {
+    pending.current?.abort()
+    pending.current = null
+  }, [orderId])
+
   useEffect(() => {
     const log = logRef.current
-    if (log) log.scrollTo({ top: log.scrollHeight, behavior: 'smooth' })
+    if (log) log.scrollTo({ top: log.scrollHeight, behavior: typing ? 'instant' : 'smooth' })
   }, [messages, typing])
 
   function sendMessage(event) {
@@ -94,43 +95,56 @@ export default function ChatSupport({ orderId = null }) {
 
   async function submit(raw) {
     const text = raw.trim()
-    if (!text || typing || loadingHistory) return
+    if (!text || pending.current || loadingHistory) return
 
+    const controller = new AbortController()
+    const { signal } = controller
+    pending.current = controller
+    const replyId = `reply-${Date.now()}`
     setError('')
-    setMessages((prev) => [...prev, { id: `local-${Date.now()}`, from: 'user', text }])
+    setMessages(prev => [
+      ...prev,
+      { id: `local-${Date.now()}`, from: 'user', text },
+      { id: replyId, from: 'agent', text: '' },
+    ])
     setMessage('')
     setTyping(true)
+
+    function updateReply(content, checking = false) {
+      if (signal.aborted) return
+      setMessages(prev => prev.map(item =>
+        item.id === replyId ? { ...item, text: content, checking } : item
+      ))
+    }
+
     try {
       const data = orderId
-        ? await sendOrderChatSupport(orderId, { message: text })
+        ? await streamOrderChat(orderId, text, updateReply, signal)
         : await sendChatSupport({ message: text })
-      setMessages((prev) => [
-        ...prev,
-        { id: `reply-${Date.now()}`, from: 'agent', text: agentTextFromResponse(data) },
-      ])
+      // Reconcile missed chunks or a fallback reply in the same bubble.
+      updateReply(agentTextFromResponse(data))
     } catch (err) {
+      if (signal.aborted) return
       setError(err.message || 'Could not send the message.')
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `error-${Date.now()}`,
-          from: 'agent',
-          text: 'Support could not be reached. Try again in a moment.',
-        },
-      ])
+      updateReply('Support could not be reached. Try again in a moment.')
     } finally {
-      setTyping(false)
+      if (!signal.aborted) {
+        pending.current = null
+        setTyping(false)
+      }
     }
   }
 
   const busy = typing || loadingHistory
   // Only a brand-new chat (just the welcome bubble) shows the starter prompts
   const showQuickPrompts = !loadingHistory && messages.length === 1 && messages[0].id === 'welcome'
-  const status = loadingHistory
-    ? 'Loading earlier messages'
-    : restored
-      ? 'Earlier chat restored'
-      : 'Replies in seconds'
+  const status = typing
+    ? 'Replying…'
+    : loadingHistory
+      ? 'Loading earlier messages'
+      : restored
+        ? 'Earlier chat restored'
+        : 'Replies in seconds'
 
   return (
     <section className="chat" aria-label={orderId ? `Support chat for order ${orderId}` : 'Support chat'}>
@@ -139,10 +153,10 @@ export default function ChatSupport({ orderId = null }) {
         <span>{status}</span>
       </div>
 
-      <div className="chat-log" ref={logRef} aria-live="polite">
-        {messages.map((item) => (
+      <div className="chat-log" ref={logRef} aria-live="polite" aria-busy={busy}>
+        {messages.map((item) => item.text && (
           <div key={item.id} className={`bubble ${item.from}`}>
-            {item.text}
+            {item.checking ? <em>{item.text}</em> : item.text}
           </div>
         ))}
         {showQuickPrompts && !typing ? (
@@ -154,7 +168,7 @@ export default function ChatSupport({ orderId = null }) {
             ))}
           </div>
         ) : null}
-        {busy ? (
+        {loadingHistory || (typing && !messages.at(-1)?.text) ? (
           <div className="bubble agent typing" aria-label={typing ? 'Agent is replying' : 'Loading'}>
             <i />
             <i />

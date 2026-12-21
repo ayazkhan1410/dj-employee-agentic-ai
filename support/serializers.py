@@ -62,3 +62,4 @@ class DetailFilters(PageFilters):
 
 class ChatMessageSerializer(serializers.Serializer):
     message = serializers.CharField()
+    stream_id = serializers.UUIDField(required=False, write_only=True)

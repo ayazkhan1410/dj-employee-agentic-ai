@@ -219,9 +219,49 @@ export function getOrderChatSupport(orderId) {
   return request(`/api/support/chat/${orderId}/`)
 }
 
-export function sendOrderChatSupport(orderId, { message }) {
+export function sendOrderChatSupport(orderId, { message, streamId }) {
   return request(`/api/support/chat/${orderId}/`, {
     method: 'POST',
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, stream_id: streamId }),
   })
+}
+
+// Subscribe before sending, including for a new chat with no conversation ID yet.
+export async function streamOrderChat(orderId, message, onDraft, signal) {
+  const streamId = crypto.randomUUID?.()
+  if (!streamId) return sendOrderChatSupport(orderId, { message })
+
+  const stream = openAgentLogStream()
+  let timer
+  let draft = ''
+  const close = () => stream.close()
+  signal.addEventListener('abort', close)
+  try {
+    stream.addEventListener('chat_message_chunk', event => {
+      const chunk = JSON.parse(event.data)
+      if (chunk.stream_id !== streamId || signal.aborted) return
+      if (chunk.phase === 'tool') {
+        draft = ''
+        onDraft('Checking your order…', true)
+      } else {
+        draft += chunk.text
+        onDraft(draft, false)
+      }
+    })
+    // If SSE is unavailable, the POST still returns the complete, saved reply.
+    await new Promise(resolve => {
+      timer = setTimeout(resolve, 1500)
+      stream.addEventListener('stream-open', resolve, { once: true })
+      stream.onerror = () => {
+        close()
+        resolve()
+      }
+    })
+    signal.throwIfAborted()
+    return await sendOrderChatSupport(orderId, { message, streamId })
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', close)
+    close()
+  }
 }

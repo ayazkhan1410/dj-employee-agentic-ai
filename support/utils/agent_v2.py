@@ -9,6 +9,8 @@ from support.models import Conversation
 from support.utils.agent_logs_v2 import AgentLog
 from support.utils.agent_tools import MANAGER_TOOLS, RISK_TOOLS, SUPPORT_TOOLS
 from support.utils.execute_tool import execute_tool
+from support.utils.notify_event import notify_chat_chunk
+
 
 client = Anthropic(
     api_key=config("ANTHROPIC_API_KEY"),
@@ -43,7 +45,7 @@ MANAGER_MAX_TOKENS = 2048
 
 
 # agent loop --> while loop that loops until task is done
-def support_agent_v2(conversation_id, order_id, user_id):
+def support_agent_v2(conversation_id, order_id, user_id, stream_id=None):
     conversation = None
     try:
         conversation_messages = []
@@ -76,13 +78,17 @@ def support_agent_v2(conversation_id, order_id, user_id):
             )
 
         for _ in range(MAX_AGENT_ROUNDS):
-            response = client.messages.create(
+            with client.messages.stream(
                 model=config("CLAUDE_MODEL_HAIKU"),
                 max_tokens=1024,
                 system=system,
                 tools=SUPPORT_TOOLS,
                 messages=conversation_messages,
-            )
+            ) as stream:
+                for chunk in stream.text_stream:
+                    notify_chat_chunk(user_id, conversation_id, chunk, stream_id=stream_id)
+
+                response = stream.get_final_message()
 
             input_tokens = response.usage.input_tokens
             output_tokens = response.usage.output_tokens
@@ -123,6 +129,8 @@ def support_agent_v2(conversation_id, order_id, user_id):
                     f"Unexpected stop reason: {response.stop_reason}"
                 )
 
+            # Discard the draft from this round before the next answer starts.
+            notify_chat_chunk(user_id, conversation_id, "", stream_id=stream_id, phase="tool")
             tool_results = []
 
             for block in response.content:

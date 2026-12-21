@@ -22,3 +22,19 @@ def notify_activity(user_id, conversation_id, event_type):
 
 def notify_message_created(user_id, conversation_id):
     notify_activity(user_id, conversation_id, "chat_message_created")
+
+
+def notify_chat_chunk(user_id, conversation_id, text, *, stream_id=None, phase="text"):
+    try:
+        send_event(
+            user_channel(user_id),  # Channel
+            "chat_message_chunk",   # Event name
+            {                       # Payload
+                "conversation_id": conversation_id,
+                "stream_id": str(stream_id) if stream_id else None,
+                "phase": phase,
+                "text": text,
+            },
+        )
+    except Exception:
+        logger.exception("Failed to stream chat chunk")

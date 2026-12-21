@@ -406,6 +406,7 @@ class ChatSupportOrderDetailAPIView(APIView):
             conversation_id=conversation.pk,
             order_id=order.pk,
             user_id=request.user.pk,
+            stream_id=serializer.validated_data.get("stream_id"),
         )
 
         # Saving the AI response
