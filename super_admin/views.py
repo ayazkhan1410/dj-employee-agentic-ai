@@ -1,5 +1,6 @@
 from collections import defaultdict
 
+from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Group, User
@@ -178,3 +179,34 @@ def activity(request):
             event.label = EVENTS.get(event.action_flag, "Activity")
             event.detail = event.get_change_message()
     return page(request, "activity", "Admin activity", results=results, query=query, kind=kind)
+
+
+def chroma(request):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+
+    import chromadb
+    from chromadb.errors import NotFoundError
+
+    path = settings.BASE_DIR / "chroma_db"
+    name = "brightcart_docs"
+    context = {"collection_name": name}
+    if (path / "chroma.sqlite3").is_file():
+        client = chromadb.PersistentClient(path=str(path))
+        try:
+            collection = client.get_collection(name)
+        except NotFoundError:
+            pass
+        else:
+            results = paginate_admin(request, range(collection.count()), 20)
+            context["results"] = results
+            if results:
+                data = collection.get(
+                    offset=results.start_index() - 1,
+                    limit=len(results),
+                    include=["documents", "metadatas", "embeddings"],
+                )
+                context["rows"] = zip(
+                    data["ids"], data["documents"], data["metadatas"], data["embeddings"]
+                )
+    return page(request, "chroma", "ChromaDB", **context)

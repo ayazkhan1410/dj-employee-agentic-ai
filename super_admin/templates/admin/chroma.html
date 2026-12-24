@@ -1,0 +1,31 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<section class="card">
+  <h2>{{ collection_name }} · {{ results.paginator.count|default:0 }} chunks</h2>
+  {% if results %}
+    <div class="chroma-table">
+      <table>
+        <thead><tr><th>Chunk ID</th><th>Document text</th><th>Metadata</th><th>Embedding</th></tr></thead>
+        <tbody>
+          {% for id, document, metadata, vector in rows %}
+            <tr>
+              <td>{{ id }}</td>
+              <td>{{ document }}</td>
+              <td>{{ metadata|default_if_none:"—" }}</td>
+              <td>
+                <details>
+                  <summary>{{ vector|length }} dimensions</summary>
+                  <div>{% for value in vector %}{{ value }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+                </details>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "admin/pager.html" %}
+  {% else %}
+    <p class="empty">No chunks found in this collection.</p>
+  {% endif %}
+</section>
+{% endblock %}

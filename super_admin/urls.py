@@ -7,6 +7,7 @@ app_name = "super_admin"
 staff = admin.site.admin_view
 
 urlpatterns = [
+    path("chroma/", staff(views.chroma), name="chroma"),
     path("workspace/", staff(views.workspace), name="workspace"),
     path("workspace/filters/<int:pk>/remove/", staff(views.remove_filter), name="remove_filter"),
     path("workspace/bookmarks/<int:pk>/", staff(views.bookmark), name="bookmark"),

@@ -15,6 +15,7 @@
     <a href="{% url 'super_admin:recycle' %}" {% if request.resolver_match.url_name == 'recycle' %}aria-current="page"{% endif %}>{% icon 'bin' %}Recycle bin</a>
     {% if user.is_superuser %}<a href="{% url 'super_admin:activity' %}" {% if request.resolver_match.url_name == 'activity' %}aria-current="page"{% endif %}>{% icon 'clock' %}Admin activity</a>{% endif %}
     {% if user.is_superuser %}
+      <a href="{% url 'super_admin:chroma' %}" {% if request.resolver_match.url_name == 'chroma' %}aria-current="page"{% endif %}>{% icon 'book' %}ChromaDB</a>
       {% url "silk:summary" as profiler_url %}
       {% if profiler_url %}<a href="{{ profiler_url }}">{% icon 'agentlog' %}SQL profiler</a>{% endif %}
     {% endif %}
