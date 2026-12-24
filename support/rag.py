@@ -1,4 +1,8 @@
+import os
 import chromadb
+
+from pypdf import PdfReader
+
 
 from chromadb.utils.embedding_functions import (
     DefaultEmbeddingFunction
@@ -53,3 +57,33 @@ def split_text(text, chunk_size=500):
         chunks.append(current_chunk.strip())
 
     return chunks
+
+
+def load_document():
+    docs_path = "support/documents"
+
+    documents = []
+    ids = []
+
+    for filename in os.listdir(docs_path):
+        if not filename.endswith(".pdf"):
+            return "Code only support PDF files"
+
+        # filepath: support/documents/refund_policy.pdf
+        file_path = os.path.join(docs_path, filename)
+        reader = PdfReader(file_path)  # return pdf file pages
+
+        # extracting Raw Text
+        raw_text = ""
+        for page in reader.pages:
+            raw_text += page.extract_text()
+
+        # spliting text into chuncks
+        chunks = split_text(raw_text)
+        for id, chunk in enumerate(chunks, start=1):
+            documents.append(chunk)
+            ids.append(f"{filename}_{id}")
+        print("Chunks: ", chunks)
+
+    if documents:
+        collection.add(documents=documents, ids=ids)
