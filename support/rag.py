@@ -19,7 +19,24 @@ collection = client.get_or_create_collection(
 )
 
 
-def split_text(text, chunk_size=500):
+def split_faq(text):
+    chunks = []
+
+    for line in text.splitlines():
+        line = line.strip()
+
+        # Start a new chunk when a question is found
+        if "?" in line:
+            chunks.append(line)
+
+        # Append the answer to the previous question
+        elif line and chunks:
+            chunks[-1] += " " + line
+
+    return chunks
+
+
+def split_text(text, chunk_size=1500):
     """
     Split text into smaller chunks without breaking individual words.
 
@@ -67,7 +84,7 @@ def load_document():
 
     for filename in os.listdir(docs_path):
         if not filename.endswith(".pdf"):
-            return "Code only support PDF files"
+            continue
 
         # filepath: support/documents/refund_policy.pdf
         file_path = os.path.join(docs_path, filename)
@@ -79,11 +96,27 @@ def load_document():
             raw_text += page.extract_text()
 
         # spliting text into chuncks
-        chunks = split_text(raw_text)
+        if filename.lower() == "product_faq.pdf":
+            chunks = split_faq(raw_text)
+        else:
+            chunks = split_text(raw_text)
+
         for id, chunk in enumerate(chunks, start=1):
             documents.append(chunk)
             ids.append(f"{filename}_{id}")
-        print("Chunks: ", chunks)
 
     if documents:
-        collection.add(documents=documents, ids=ids)
+        collection.upsert(documents=documents, ids=ids)
+
+
+def query_document(query):
+    results = collection.query(
+        query_texts=[query],
+        n_results=1
+    )
+
+    if not results["documents"][0]:
+        return "No relevant information found in company docs"
+
+    matched_chunks = results["documents"][0]
+    return "\n\n".join(matched_chunks)
