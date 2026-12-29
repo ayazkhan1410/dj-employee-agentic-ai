@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from orders.models import Order, RefundRequest
 from orders.utils.choices import RefundStatus
+from support.rag import query_document
 
 
 def get_order_details(order_id):
@@ -155,4 +156,11 @@ def get_user_refund_risk(user_id):
             .exclude(reason="")
             .values_list("reason", flat=True)
         )
+    }
+
+
+def search_knowledge_base(query):
+    result = query_document(query)
+    return {
+        "result": result
     }

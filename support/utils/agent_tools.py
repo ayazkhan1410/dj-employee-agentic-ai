@@ -73,7 +73,29 @@ SUPPORT_TOOLS = [
             },
             "required": ["case_summary"],
         },
-    }
+    },
+    {
+        "name": "search_knowledge_base",
+        "description": (
+            "Search Brightcart's company documents: product FAQ, refund "
+            "policy and warranty policy. Use this when the customer asks a "
+            "general question about products, returns, refunds, exchanges or "
+            "warranty. Do not use it for order status or refund history."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": (
+                        "The customer's question as a short, clear search "
+                        "query, including the product name if there is one"
+                    ),
+                },
+            },
+            "required": ["query"],
+        },
+    },
 ]
 
 
