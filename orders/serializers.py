@@ -26,7 +26,7 @@ class OrderValidationSerializer(serializers.Serializer):
     )
     total_amount = serializers.DecimalField(max_digits=10, decimal_places=2)
     status = serializers.ChoiceField(
-        choices=OrderStatus.choices, required=False, default=OrderStatus.PENDING
+        choices=OrderStatus.choices, required=False
     )
     items = OrderItemValidationSerializer(many=True, required=False)
 

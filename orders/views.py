@@ -160,7 +160,8 @@ class OrderDetailAPIView(APIView):
         summary="Replace order details",
         description=(
             "Send the full order details, including `total_amount`. Omitted carrier, tracking, "
-            "address, and phone fields are cleared. Omitted status becomes `pending`. "
+            "address, and phone fields are cleared. Status can only be changed to `cancelled`, "
+            "before the order ships. "
             "Sending `items` replaces the line items. Omitting it keeps the existing items."
         ),
         request=OrderValidationSerializer,
@@ -194,10 +195,11 @@ class OrderDetailAPIView(APIView):
         summary="Update specific order fields",
         description=(
             "Send only the fields to change. If you send `items`, provide the complete "
-            "replacement list, or send `[]` to remove all line items."
+            "replacement list, or send `[]` to remove all line items. Status can only be changed "
+            "to `cancelled`, before the order ships."
         ),
         request=OrderValidationSerializer,
-        examples=[OpenApiExample("Update status", value={"status": "shipped"}, request_only=True)],
+        examples=[OpenApiExample("Cancel", value={"status": "cancelled"}, request_only=True)],
         responses={200: OrderSerializer, 400: ORDER_VALIDATION_ERROR,
                    401: DetailErrorSerializer, 404: DetailErrorSerializer},
     )

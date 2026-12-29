@@ -4,7 +4,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from orders.models import Order, RefundRequest
-from orders.utils.choices import RefundStatus
+from orders.utils.choices import OrderStatus, RefundStatus
 from support.rag import query_document
 
 
@@ -25,6 +25,8 @@ def get_order_details(order_id):
         for item in order.items.all()
     ]
     product_names = [item["product_name"] for item in order_items]
+    # An order moved back from delivered keeps its date, so only report it while delivered.
+    delivered_at = order.delivered_at if order.status == OrderStatus.DELIVERED else None
     # Friendly label for chat replies (prefer product names over "order 3").
     if not product_names:
         order_label = f"Order #{order.pk}"
@@ -45,6 +47,8 @@ def get_order_details(order_id):
         "order_status": order.status,
         "order_carrier": order.carrier,
         "order_date_since_days": (timezone.now() - order.created_at).days,
+        "delivered_date": delivered_at.strftime("%Y-%m-%d") if delivered_at else None,
+        "days_since_delivery": (timezone.now() - delivered_at).days if delivered_at else None,
 
         # -------------------
         # Customer Details

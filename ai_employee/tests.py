@@ -113,9 +113,9 @@ class SwaggerTests(TestCase):
         revised = client.put(order_url, {"total_amount": "32.50"}, format="json")
         self.assertEqual(revised.status_code, 200)
         self.assertEqual(revised.json()["total_amount"], "32.50")
-        updated = client.patch(order_url, {"status": "shipped"}, format="json")
+        updated = client.patch(order_url, {"status": "cancelled"}, format="json")
         self.assertEqual(updated.status_code, 200)
-        self.assertEqual(updated.json()["status"], "shipped")
+        self.assertEqual(updated.json()["status"], "cancelled")
         self.assertEqual(updated.json()["total_amount"], "32.50")
 
         general_chat = "/api/support/chat/"

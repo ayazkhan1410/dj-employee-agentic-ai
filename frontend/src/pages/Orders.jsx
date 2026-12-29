@@ -2,11 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { createOrder, deleteOrder, listOrders, patchOrder } from '../api'
 import AppLayout from '../components/AppLayout'
-import { getStatusMeta } from '../components/StatusBadge'
-import StatusSelect from '../components/StatusSelect'
+import StatusBadge, { canCancel, getStatusMeta } from '../components/StatusBadge'
 import { money, shortDate } from '../format'
 import useSession from '../hooks/useSession'
-import { EmptyState, Loading, StatusArt } from '../components/DeliveryArt'
+import { EmptyState, Loading } from '../components/DeliveryArt'
 
 const STATUS_OPTIONS = ['pending', 'processing', 'shipped', 'delivered', 'cancelled']
 const CARRIERS = [
@@ -24,7 +23,6 @@ const EMPTY_FORM = {
   shipping_address: '',
   customer_phone: '',
   total_amount: '',
-  status: 'pending',
 }
 
 export default function Orders() {
@@ -104,9 +102,10 @@ export default function Orders() {
     }
   }
 
-  async function handleStatusChange(orderId, nextStatus) {
+  async function handleCancel(orderId) {
+    if (!window.confirm(`Cancel order #${orderId}? This cannot be undone.`)) return
     try {
-      await patchOrder(orderId, { status: nextStatus })
+      await patchOrder(orderId, { status: 'cancelled' })
       await loadOrders()
     } catch (err) {
       setError(err.message)
@@ -170,16 +169,6 @@ export default function Orders() {
                 onChange={update('total_amount')}
                 required
               />
-            </label>
-            <label className="field">
-              Status
-              <select className="select" value={form.status} onChange={update('status')}>
-                {STATUS_OPTIONS.map((value) => (
-                  <option key={value} value={value}>
-                    {getStatusMeta(value).label}
-                  </option>
-                ))}
-              </select>
             </label>
             <label className="field wide">
               Shipping address
@@ -293,19 +282,19 @@ export default function Orders() {
                       {order.tracking_number ? <span className="soft"> {order.tracking_number}</span> : null}
                     </td>
                     <td className="right">{money(order.total_amount)}</td>
-                    <td className="status-cell">
-                      <StatusArt status={order.status} />
-                      <StatusSelect
-                        value={order.status}
-                        label={`Status of order ${order.id}`}
-                        onChange={(next) => handleStatusChange(order.id, next)}
-                      />
+                    <td>
+                      <StatusBadge status={order.status} />
                     </td>
                     <td>
                       <div className="row-actions">
                         <Link to={`/orders/${order.id}`} className="btn quiet small">
                           Open
                         </Link>
+                        {canCancel(order.status) ? (
+                          <button type="button" className="text-btn danger" onClick={() => handleCancel(order.id)}>
+                            Cancel
+                          </button>
+                        ) : null}
                         <button type="button" className="text-btn danger" onClick={() => handleDelete(order.id)}>
                           Delete
                         </button>

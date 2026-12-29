@@ -28,7 +28,7 @@ export default function Login() {
   return (
     <AuthShell
       title="Your orders and a support agent that checks them"
-      lede="Track parcels, change an order's status and ask the agent about delays or refunds. It looks up the order before it answers."
+      lede="Track parcels, cancel an order before it ships and ask the agent about delays or refunds. It looks up the order before it answers."
       band="Sign in"
     >
       <form onSubmit={handleSubmit}>

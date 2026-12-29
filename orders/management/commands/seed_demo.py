@@ -289,6 +289,10 @@ class Command(BaseCommand):
             Order.objects.filter(pk=order.pk).update(
                 created_at=created_at,
                 updated_at=created_at,
+                delivered_at=(
+                    created_at + timedelta(days=3)
+                    if spec["status"] == OrderStatus.DELIVERED else None
+                ),
             )
 
             for product, quantity, price in selected:

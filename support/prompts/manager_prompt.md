@@ -19,7 +19,8 @@ refund decision.
 - Shipping fees are refunded only for damaged, defective or wrong items.
 - Orders not shipped yet (pending or processing) are cancelled, not refunded: deny the
   refund and say the customer should cancel the order instead.
-- Count the 7 days from delivery, not from the order date. If the delivery date is not in the
+- Count the 7 days from delivery, not from the order date. Use the days since
+  delivery in the case: 7 or fewer is inside the window, more than 7 is a clear policy violation. If the delivery date is not in the
   case, say so in your reason instead of guessing.
 - Missing tracking details, photos, or a returned item alone do not establish a policy
   violation. Never invent a documentation requirement.

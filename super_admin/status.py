@@ -39,11 +39,12 @@ def update_status(modeladmin, request, queryset):
                 request, order, f"Status changed from {order.get_status_display()} to {label}"
             )
             order.status = status
+            order.set_delivered_at()
             order.updated_at = now
         bulk_update_with_history(
             orders,
             Order,
-            ["status", "updated_at"],
+            ["status", "delivered_at", "updated_at"],
             batch_size=250,
             default_user=request.user,
             default_change_reason=f"Bulk status update to {label}",

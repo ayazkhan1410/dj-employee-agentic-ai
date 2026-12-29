@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User
 from django.db import models
+from django.utils import timezone
 from simple_history.models import HistoricalRecords
 
 from orders.utils.choices import Carrier, OrderStatus, RefundStatus
@@ -68,6 +69,16 @@ class Order(TimeStampedModel):
         max_length=255, choices=OrderStatus.choices,
         default=OrderStatus.PENDING
     )
+    delivered_at = models.DateTimeField(null=True, blank=True)
+
+    def set_delivered_at(self):
+        # Set once: customers can edit status, so a reset would restart the refund window.
+        if self.status == OrderStatus.DELIVERED and self.delivered_at is None:
+            self.delivered_at = timezone.now()
+
+    def save(self, *args, **kwargs):
+        self.set_delivered_at()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Order #{self.pk}"

@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from rest_framework.exceptions import ValidationError
 
 from orders.models import Order, OrderItem, Product
 from orders.utils.choices import Carrier, OrderStatus
@@ -147,13 +148,21 @@ def orders_to_list(queryset):
     return [order_to_dict(order) for order in queryset]
 
 
+def _check_customer_status(new_status, current_status=OrderStatus.PENDING):
+    """Customers can only cancel, and only before shipping. Staff set the rest in the admin."""
+    can_cancel = current_status in (OrderStatus.PENDING, OrderStatus.PROCESSING)
+    if new_status == current_status or (new_status == OrderStatus.CANCELLED and can_cancel):
+        return
+    raise ValidationError({"status": ["You can only cancel an order that has not shipped yet."]})
+
+
 def _order_kwargs_from_data(data):
     kwargs = {}
     for field in ORDER_WRITE_FIELDS:
         if field in data:
             kwargs[field] = data[field]
-    if "status" not in kwargs:
-        kwargs["status"] = OrderStatus.PENDING
+    if "status" in kwargs:
+        _check_customer_status(kwargs["status"])
     return kwargs
 
 
@@ -184,6 +193,8 @@ def create_order_for_user(user, validated_data):
 def update_order_for_user(order, validated_data, *, partial=False):
     data = dict(validated_data)
     items_data = data.pop("items", None)
+    if "status" in data:
+        _check_customer_status(data["status"], order.status)
     if partial:
         for field, value in data.items():
             if field in ORDER_WRITE_FIELDS:
@@ -192,9 +203,7 @@ def update_order_for_user(order, validated_data, *, partial=False):
         for field in ORDER_WRITE_FIELDS:
             if field in data:
                 setattr(order, field, data[field])
-            elif field == "status":
-                setattr(order, field, OrderStatus.PENDING)
-            elif field != "total_amount":
+            elif field not in ("total_amount", "status"):
                 setattr(order, field, None)
         if "total_amount" in data:
             order.total_amount = data["total_amount"]

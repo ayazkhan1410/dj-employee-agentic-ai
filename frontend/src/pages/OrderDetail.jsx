@@ -4,8 +4,7 @@ import { getOrder, patchOrder } from '../api'
 import AppLayout from '../components/AppLayout'
 import ChatSupport from '../components/ChatSupport'
 import ShippingLabel from '../components/ShippingLabel'
-import { getStatusMeta } from '../components/StatusBadge'
-import StatusSelect from '../components/StatusSelect'
+import StatusBadge, { canCancel, getStatusMeta } from '../components/StatusBadge'
 import { dateTime, money } from '../format'
 import useSession from '../hooks/useSession'
 import { EmptyState, Loading } from '../components/DeliveryArt'
@@ -32,10 +31,11 @@ export default function OrderDetail() {
 
   if (!user) return null
 
-  async function handleStatusChange(nextStatus) {
+  async function handleCancel() {
+    if (!window.confirm(`Cancel order #${id}? This cannot be undone.`)) return
     setError('')
     try {
-      setOrder(await patchOrder(id, { status: nextStatus }))
+      setOrder(await patchOrder(id, { status: 'cancelled' }))
     } catch (err) {
       setError(err.message)
     }
@@ -82,7 +82,12 @@ export default function OrderDetail() {
                 <div>
                   <dt>Status</dt>
                   <dd>
-                    <StatusSelect value={order.status} onChange={handleStatusChange} />
+                    <StatusBadge status={order.status} />
+                    {canCancel(order.status) ? (
+                      <button type="button" className="text-btn danger" onClick={handleCancel}>
+                        Cancel order
+                      </button>
+                    ) : null}
                   </dd>
                 </div>
                 <div>

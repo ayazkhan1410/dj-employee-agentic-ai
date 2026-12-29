@@ -12,6 +12,9 @@ export function getStatusMeta(status) {
   return STATUS_META[status] || { label: status || 'Unknown', tone: 'pending' }
 }
 
+// The API allows cancelling only before shipping.
+export const canCancel = (status) => status === 'pending' || status === 'processing'
+
 export default function StatusBadge({ status }) {
   const meta = getStatusMeta(status)
   return (

@@ -61,7 +61,12 @@ class OrderAdmin(RecordAdmin, SimpleHistoryAdmin):
         ("Order details", {"fields": ("user", "status", "total_amount")}),
         (
             "Shipping",
-            {"fields": ("carrier", "tracking_number", "shipping_address", "customer_phone")},
+            {
+                "fields": (
+                    "carrier", "tracking_number", "delivered_at", "shipping_address",
+                    "customer_phone",
+                )
+            },
         ),
         ("Record history", {"fields": ("created_at", "updated_at")}),
     )
