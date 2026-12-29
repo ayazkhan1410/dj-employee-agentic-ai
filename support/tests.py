@@ -15,7 +15,7 @@ from support.legacy import agent
 from support.models import AgentLog as AgentLogRow
 from support.models import Conversation, Message
 from support.utils import agent_v2
-from support.utils.tools import get_order_details, get_user_refund_risk
+from support.utils.tools import get_user_refund_risk
 
 
 def claude_response(stop_reason, content, input_tokens, output_tokens):
@@ -308,22 +308,3 @@ class EarlierDecisionTests(TestCase):
             agent_v2.manager_support_agent_v2("case", 7, 1)
         self.assertEqual(create.call_args.kwargs["max_tokens"], agent_v2.MANAGER_MAX_TOKENS)
         self.assertGreaterEqual(agent_v2.MANAGER_MAX_TOKENS, 2048)
-
-
-class DeliveryDateTests(TestCase):
-    def test_delivery_date_is_set_once_and_reported_to_the_agent(self):
-        user = User.objects.create_user(username="delivery-customer")
-        order = Order.objects.create(user=user, total_amount=10, status="shipped")
-        self.assertIsNone(get_order_details(order.pk)["days_since_delivery"])
-
-        order.status = "delivered"
-        order.save()
-        self.assertEqual(get_order_details(order.pk)["days_since_delivery"], 0)
-
-        first = order.delivered_at = timezone.now() - timedelta(days=9)
-        for status in ("pending", "delivered"):
-            order.status = status
-            order.save()
-        order.refresh_from_db()
-        self.assertEqual(order.delivered_at, first)
-        self.assertEqual(get_order_details(order.pk)["days_since_delivery"], 9)

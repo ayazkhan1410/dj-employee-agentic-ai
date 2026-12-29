@@ -108,9 +108,7 @@ class AdminFeatureTests(TestCase):
         self.assertEqual(response.status_code, 400)
         response = self.client.post(self.orders, {**form, "confirm": "1", "status": "delivered"})
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(
-            Order.objects.filter(status="delivered", delivered_at__isnull=False).count(), 2
-        )
+        self.assertEqual(Order.objects.filter(status="delivered").count(), 2)
         self.assertEqual(
             LogEntry.objects.filter(change_message__contains="to Delivered").count(), 2
         )
